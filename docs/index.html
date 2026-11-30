@@ -1,0 +1,361 @@
+<!doctype html>
+<html lang="zh-CN" data-lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>英语教练 English Coach · 一句一句练英语听力</title>
+<meta name="description" content="英语教练（English Coach）是免费开源的 Windows 桌面软件：用 YouTube 上的英文视频一句一句练听力，每句自动停下，点单词看中文意思，收藏表达连同原句。">
+<meta property="og:type" content="website">
+<meta property="og:title" content="English Coach · 英语教练">
+<meta property="og:description" content="免费开源的 Windows 软件，用英文视频一句一句练听力。A free, open-source Windows app for sentence-by-sentence English listening.">
+<meta property="og:url" content="https://yangshuo0930.github.io/english-coach/">
+<meta property="og:image" content="https://yangshuo0930.github.io/english-coach/og.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#f3f4f6" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#121315" media="(prefers-color-scheme: dark)">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<script>
+  (function () {
+    var l = null;
+    try { l = localStorage.getItem('ec-lang'); } catch (e) {}
+    if (l !== 'zh' && l !== 'en') l = /^zh/i.test(navigator.language || '') ? 'zh' : 'en';
+    document.documentElement.setAttribute('data-lang', l);
+    document.documentElement.lang = l === 'zh' ? 'zh-CN' : 'en';
+  })();
+</script>
+<style>
+  :root {
+    --bg: #f3f4f6;
+    --surface: #ffffff;
+    --ink: #16171a;
+    --ink-2: #3a3c41;
+    --muted: #6b6e75;
+    --line: #e3e4e8;
+    --accent: #b8794a;
+    --shadow: 0 34px 80px -42px rgba(20, 21, 24, .45);
+    --sans: "Inter", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #121315;
+      --surface: #1a1b1e;
+      --ink: #ececee;
+      --ink-2: #c9cacf;
+      --muted: #9a9ca3;
+      --line: #2a2b30;
+      --accent: #d49b6b;
+      --shadow: 0 34px 80px -42px rgba(0, 0, 0, .9);
+    }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font-family: var(--sans); font-size: 16px; line-height: 1.6;
+    -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility;
+  }
+  html[data-lang="zh"] .l-en, html[data-lang="en"] .l-zh { display: none !important; }
+  a { color: inherit; }
+  img { max-width: 100%; }
+  .features > *, .shots > *, .install > * { min-width: 0; }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+
+  /* top bar */
+  .top { display: flex; align-items: center; justify-content: space-between; height: 72px; }
+  .brand { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; font-weight: 600; letter-spacing: -.01em; }
+  .brand img { width: 30px; height: 30px; border-radius: 8px; display: block; }
+  .brand-zh { color: var(--muted); font-weight: 500; }
+  .top nav { display: flex; align-items: center; gap: 6px; }
+  .lang, .gh {
+    font: 500 14px/1 var(--sans); color: var(--ink-2); background: none; border: 1px solid transparent;
+    padding: 9px 12px; border-radius: 999px; cursor: pointer; text-decoration: none;
+  }
+  .lang:hover, .gh:hover { border-color: var(--line); color: var(--ink); }
+  .lang .sep { color: var(--line); margin: 0 4px; }
+  .lang [data-k] { color: var(--muted); }
+  html[data-lang="zh"] .lang [data-k="zh"], html[data-lang="en"] .lang [data-k="en"] { color: var(--ink); font-weight: 600; }
+
+  /* hero */
+  .hero { text-align: center; padding: 64px 24px 0; }
+  .eyebrow { margin: 0 0 22px; font-size: 14px; font-weight: 500; color: var(--muted); letter-spacing: .02em; }
+  h1 {
+    margin: 0; font-weight: 650; letter-spacing: -.035em; line-height: 1.04;
+    font-size: clamp(40px, 7vw, 76px);
+  }
+  html[data-lang="zh"] h1 { letter-spacing: -.01em; line-height: 1.14; }
+  .lead { max-width: 690px; margin: 26px auto 0; font-size: 18px; line-height: 1.75; color: var(--muted); }
+  .cta { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; margin-top: 34px; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 9px; height: 50px; padding: 0 24px; border-radius: 999px;
+    font: 600 15px/1 var(--sans); text-decoration: none; transition: transform .15s ease, background-color .15s ease, border-color .15s ease;
+  }
+  .btn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .btn.primary { background: var(--ink); color: var(--bg); }
+  .btn.primary:hover { transform: translateY(-1px); }
+  .btn.ghost { border: 1px solid var(--line); color: var(--ink); background: var(--surface); }
+  .btn.ghost:hover { border-color: var(--muted); }
+  .meta { margin: 14px 0 0; font-size: 13px; color: var(--muted); }
+
+  /* video */
+  .video-block { padding-top: 56px; }
+  .video {
+    position: relative; margin: 0 auto; max-width: 1040px; aspect-ratio: 16 / 9;
+    border-radius: 22px; overflow: hidden; background: #edeef0; border: 1px solid var(--line); box-shadow: var(--shadow);
+  }
+  .video video { display: block; width: 100%; height: 100%; object-fit: cover; background: #edeef0; }
+  .play {
+    position: absolute; left: 50%; bottom: 9%; transform: translateX(-50%);
+    display: inline-flex; align-items: center; gap: 10px; height: 52px; padding: 0 22px 0 18px;
+    border: 0; border-radius: 999px; cursor: pointer; white-space: nowrap;
+    background: rgba(22, 23, 26, .9); color: #fff; font: 600 15px/1 var(--sans);
+    box-shadow: 0 18px 40px -16px rgba(0, 0, 0, .6); transition: transform .18s ease, background-color .18s ease;
+  }
+  .play:hover { transform: translateX(-50%) translateY(-1px); background: rgba(22, 23, 26, 1); }
+  .play svg { width: 18px; height: 18px; fill: currentColor; }
+  .play .dur { font-weight: 500; opacity: .6; font-variant-numeric: tabular-nums; }
+  .video.playing .play { display: none; }
+  .caption { text-align: center; margin: 18px 0 0; font-size: 14px; color: var(--muted); }
+
+  /* sections */
+  section.block { padding-top: 112px; }
+  .head { max-width: 640px; margin-bottom: 34px; }
+  .kicker { margin: 0 0 10px; font-size: 13px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
+  h2 { margin: 0; font-size: clamp(28px, 3.6vw, 40px); line-height: 1.15; letter-spacing: -.025em; font-weight: 650; }
+  html[data-lang="zh"] h2 { letter-spacing: 0; }
+  .head p { margin: 14px 0 0; color: var(--muted); font-size: 17px; }
+
+  .features { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  .feature { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 28px 26px 26px; }
+  .feature svg { width: 28px; height: 28px; fill: none; stroke: var(--ink); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+  .feature h3 { margin: 20px 0 8px; font-size: 18px; line-height: 1.35; font-weight: 600; letter-spacing: -.01em; }
+  .feature p { margin: 0; color: var(--muted); font-size: 15px; line-height: 1.7; }
+
+  .shots { display: grid; grid-template-columns: repeat(2, 1fr); gap: 22px; }
+  .shot { margin: 0; }
+  .shot img { display: block; width: 100%; height: auto; border-radius: 14px; border: 1px solid var(--line); background: var(--surface); }
+  .shot figcaption { margin-top: 12px; font-size: 14px; color: var(--muted); }
+  .shot figcaption b { color: var(--ink); font-weight: 600; margin-right: 8px; }
+
+  .install { display: grid; grid-template-columns: 1.25fr 1fr; gap: 14px; align-items: stretch; }
+  .steps { list-style: none; margin: 0; padding: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 18px; }
+  .steps li { display: grid; grid-template-columns: 44px 1fr; gap: 6px; padding: 24px 26px; border-top: 1px solid var(--line); }
+  .steps li:first-child { border-top: 0; }
+  .steps .n { font-size: 15px; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; padding-top: 1px; }
+  .steps b { font-weight: 600; }
+  .steps p { margin: 0; line-height: 1.7; }
+  .steps small { display: block; margin-top: 6px; color: var(--muted); font-size: 14px; line-height: 1.6; }
+  .notes { display: grid; gap: 14px; }
+  .note { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 24px 26px; }
+  .note h3 { margin: 0 0 6px; font-size: 16px; font-weight: 600; }
+  .note p { margin: 0; color: var(--muted); font-size: 15px; line-height: 1.7; }
+  .note .btn { margin-top: 18px; height: 44px; font-size: 14px; }
+
+  footer { margin-top: 120px; border-top: 1px solid var(--line); }
+  footer .wrap { padding-top: 34px; padding-bottom: 56px; display: grid; grid-template-columns: 1fr auto; gap: 24px 48px; }
+  footer p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.75; max-width: 680px; }
+  footer nav { display: flex; gap: 18px; font-size: 13px; white-space: nowrap; }
+  footer nav a { color: var(--ink-2); text-decoration: none; }
+  footer nav a:hover { text-decoration: underline; }
+
+  @media (max-width: 900px) {
+    .features { grid-template-columns: repeat(2, 1fr); }
+    .install { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 640px) {
+    .wrap { padding: 0 16px; }
+    .top { height: 60px; }
+    .brand-zh { display: none; }
+    .hero { padding: 40px 16px 0; }
+    .lead { font-size: 16px; }
+    .btn { width: 100%; justify-content: center; }
+    .video-block { padding-top: 40px; }
+    .video { border-radius: 14px; }
+    .play { bottom: 6%; height: 36px; padding: 0 15px 0 12px; gap: 7px; font-size: 13px; }
+    .play svg { width: 14px; height: 14px; }
+    section.block { padding-top: 80px; }
+    .features, .shots { grid-template-columns: 1fr; }
+    footer .wrap { grid-template-columns: 1fr; }
+    footer nav { flex-wrap: wrap; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; scroll-behavior: auto !important; } }
+</style>
+</head>
+<body>
+
+<header class="wrap top">
+  <a class="brand" href="#top"><img src="icon-180.png" alt="" width="30" height="30"><span>English Coach</span><span class="brand-zh">英语教练</span></a>
+  <nav>
+    <button class="lang" type="button" aria-label="切换语言 / Switch language"><span data-k="zh">中</span><span class="sep">/</span><span data-k="en">EN</span></button>
+    <a class="gh" href="https://github.com/YangShuo0930/english-coach">GitHub</a>
+  </nav>
+</header>
+
+<main id="top">
+  <section class="hero">
+    <p class="eyebrow"><span class="l-zh" lang="zh-CN">免费 · 开源 · Windows 桌面软件</span><span class="l-en" lang="en">Free · Open source · Windows desktop app</span></p>
+    <h1><span class="l-zh" lang="zh-CN">一句一句，<br>听懂英语。</span><span class="l-en" lang="en">Understand English,<br>one sentence at a time.</span></h1>
+    <p class="lead">
+      <span class="l-zh" lang="zh-CN">用 YouTube 上的英文视频练听力：每读完一句自动停下，字幕先藏起来，点单词就能看中文意思，有用的表达连同原句一起收藏。</span>
+      <span class="l-en" lang="en">Practise listening with real English videos from YouTube. Each sentence plays and then stops, subtitles stay hidden until you want them, every word is one click from its meaning, and useful expressions are saved with the sentence they came from.</span>
+    </p>
+    <div class="cta">
+      <a class="btn primary" href="https://github.com/YangShuo0930/english-coach/releases/download/v1.0.0/english-coach-v1.0.0.zip">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M5 19h14"/></svg>
+        <span class="l-zh" lang="zh-CN">下载 Windows 版</span><span class="l-en" lang="en">Download for Windows</span>
+      </a>
+      <a class="btn ghost" href="https://github.com/YangShuo0930/english-coach">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 8-4 4 4 4"/><path d="m15 8 4 4-4 4"/></svg>
+        <span class="l-zh" lang="zh-CN">查看源代码</span><span class="l-en" lang="en">View the source</span>
+      </a>
+    </div>
+    <p class="meta"><span class="l-zh" lang="zh-CN">版本 1.0.0 · 约 190 KB · Windows 10 / 11</span><span class="l-en" lang="en">Version 1.0.0 · about 190 KB · Windows 10 / 11</span></p>
+  </section>
+
+  <div class="wrap video-block">
+    <figure class="video" id="video">
+      <video id="demo" playsinline preload="metadata" poster="poster.jpg" aria-label="English Coach demo video">
+        <source src="demo.mp4" type="video/mp4">
+      </video>
+      <button class="play" type="button">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12.2-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5z"/></svg>
+        <span class="l-zh" lang="zh-CN">播放介绍视频</span><span class="l-en" lang="en">Play the tour</span><span class="dur">0:51</span>
+      </button>
+    </figure>
+    <p class="caption"><span class="l-zh" lang="zh-CN">51 秒看懂怎么用 · 中文配音</span><span class="l-en" lang="en">A 51-second tour · Chinese voice-over, bilingual captions</span></p>
+  </div>
+
+  <section class="wrap block" id="features">
+    <div class="head">
+      <p class="kicker"><span class="l-zh" lang="zh-CN">功能</span><span class="l-en" lang="en">Features</span></p>
+      <h2><span class="l-zh" lang="zh-CN">为精听而设计</span><span class="l-en" lang="en">Built for careful listening</span></h2>
+      <p><span class="l-zh" lang="zh-CN">不是刷视频，而是把每一句真正听懂。</span><span class="l-en" lang="en">Not for scrolling through videos, but for really understanding every sentence.</span></p>
+    </div>
+    <div class="features">
+      <article class="feature">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10v4"/><path d="M7 7v10"/><path d="M11 4v16"/><path d="M15 8v8"/><path d="M20 6v12"/></svg>
+        <h3><span class="l-zh" lang="zh-CN">逐句精听</span><span class="l-en" lang="en">Sentence by sentence</span></h3>
+        <p><span class="l-zh" lang="zh-CN">一句放完自动停。可以重听、放慢到 0.75× 或 0.5×，也能拖进度条跳到任意一句。</span><span class="l-en" lang="en">The video pauses after every sentence. Replay it, slow it to 0.75× or 0.5×, or drag the progress bar to any sentence.</span></p>
+      </article>
+      <article class="feature">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18"/><path d="M10.6 6.1A10 10 0 0 1 12 6c5 0 8.6 4.1 9.6 6-.4.8-1.3 2-2.6 3.2"/><path d="M6.6 6.6C4.5 8 3 10.2 2.4 12c1 1.9 4.6 6 9.6 6 1.6 0 3-.4 4.3-1.1"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>
+        <h3><span class="l-zh" lang="zh-CN">先听，再看字幕</span><span class="l-en" lang="en">Listen first</span></h3>
+        <p><span class="l-zh" lang="zh-CN">字幕默认藏起来，还没听到的句子在文稿里是模糊的，先用耳朵，再用眼睛。</span><span class="l-en" lang="en">Subtitles start hidden, and sentences you haven't reached are blurred in the transcript. Ears first, eyes second.</span></p>
+      </article>
+      <article class="feature">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 5h6a3.5 3.5 0 0 1 3.5 3.5V20a2.5 2.5 0 0 0-2.5-2.5h-7z"/><path d="M21.5 5h-6A3.5 3.5 0 0 0 12 8.5V20a2.5 2.5 0 0 1 2.5-2.5h7z"/></svg>
+        <h3><span class="l-zh" lang="zh-CN">点词即查</span><span class="l-en" lang="en">One-click lookups</span></h3>
+        <p><span class="l-zh" lang="zh-CN">点任何单词，看音标、中文意思和发音；用鼠标划选几个词，可以查短语。</span><span class="l-en" lang="en">Click any word for phonetics, Chinese meanings and pronunciation. Select a few words to look up a phrase.</span></p>
+      </article>
+      <article class="feature">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18.5 21 12 16.5 5.5 21V5a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2z"/></svg>
+        <h3><span class="l-zh" lang="zh-CN">收藏表达</span><span class="l-en" lang="en">Saved expressions</span></h3>
+        <p><span class="l-zh" lang="zh-CN">连同出处一起保存：哪个视频、第几秒、原句和上下文，还有英文解释和例句。</span><span class="l-en" lang="en">Each expression keeps its source: the video, the moment, the sentence with its context, plus learner definitions and examples.</span></p>
+      </article>
+      <article class="feature">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 3.5v17h17"/><path d="M8 16v-4"/><path d="M12.5 16V8"/><path d="M17 16v-6"/></svg>
+        <h3><span class="l-zh" lang="zh-CN">学习记录</span><span class="l-en" lang="en">Study records</span></h3>
+        <p><span class="l-zh" lang="zh-CN">自动记录学习时间和每天练过的句子，有 7 天图表和 30 天日历，还有历史记录。</span><span class="l-en" lang="en">Study time and sentences per day are tracked for you, with a 7-day chart, a 30-day calendar and your history.</span></p>
+      </article>
+      <article class="feature">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 11.6a8.4 8.4 0 0 1-12.3 7.5L3.5 20.5l1.4-4.6A8.5 8.5 0 1 1 20.5 11.6z"/></svg>
+        <h3><span class="l-zh" lang="zh-CN">接着和 Claude 聊</span><span class="l-en" lang="en">Talk it through with Claude</span></h3>
+        <p><span class="l-zh" lang="zh-CN">一键打开 Claude 对话，视频和文稿都已填好，可以用英语讨论内容、练口语。</span><span class="l-en" lang="en">One click opens a Claude chat with the video and transcript filled in, ready for discussion and speaking practice.</span></p>
+      </article>
+    </div>
+  </section>
+
+  <section class="wrap block" id="screens">
+    <div class="head">
+      <p class="kicker"><span class="l-zh" lang="zh-CN">界面</span><span class="l-en" lang="en">Screens</span></p>
+      <h2><span class="l-zh" lang="zh-CN">安静、清爽，只留下要听的内容</span><span class="l-en" lang="en">Quiet and clean, with only what you need to hear</span></h2>
+    </div>
+    <div class="shots">
+      <figure class="shot">
+        <img src="screenshots/picks.png" width="1365" height="798" loading="lazy" alt="Picks: a short list of chosen videos">
+        <figcaption><b><span class="l-zh" lang="zh-CN">精选视频</span><span class="l-en" lang="en">Picks</span></b><span class="l-zh" lang="zh-CN">也可以浏览自己的 YouTube 首页和搜索</span><span class="l-en" lang="en">or browse your own YouTube home feed and search</span></figcaption>
+      </figure>
+      <figure class="shot">
+        <img src="screenshots/saved.png" width="1365" height="798" loading="lazy" alt="Saved expressions with their source sentence">
+        <figcaption><b><span class="l-zh" lang="zh-CN">收藏夹</span><span class="l-en" lang="en">Saved</span></b><span class="l-zh" lang="zh-CN">出处、原句、解释和例句</span><span class="l-en" lang="en">source, sentence, definitions and examples</span></figcaption>
+      </figure>
+      <figure class="shot">
+        <img src="screenshots/study.png" width="1365" height="798" loading="lazy" alt="Study time charts">
+        <figcaption><b><span class="l-zh" lang="zh-CN">学习时间</span><span class="l-en" lang="en">Study time</span></b><span class="l-zh" lang="zh-CN">每天练了多久、多少句</span><span class="l-en" lang="en">how long and how many sentences, every day</span></figcaption>
+      </figure>
+      <figure class="shot">
+        <img src="screenshots/dark.png" width="1365" height="798" loading="lazy" alt="Night mode">
+        <figcaption><b><span class="l-zh" lang="zh-CN">夜间模式</span><span class="l-en" lang="en">Night mode</span></b><span class="l-zh" lang="zh-CN">还可以切换中英文界面和字体</span><span class="l-en" lang="en">plus an English or Chinese interface and a choice of fonts</span></figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="wrap block" id="install">
+    <div class="head">
+      <p class="kicker"><span class="l-zh" lang="zh-CN">安装</span><span class="l-en" lang="en">Install</span></p>
+      <h2><span class="l-zh" lang="zh-CN">三步装好</span><span class="l-en" lang="en">Ready in three steps</span></h2>
+    </div>
+    <div class="install">
+      <ol class="steps">
+        <li><span class="n">01</span><p><span class="l-zh" lang="zh-CN">下载 zip 安装包，右键选择<b>「全部解压缩」</b>。</span><span class="l-en" lang="en">Download the zip, right-click it and choose <b>Extract All</b>.</span><small><span class="l-zh" lang="zh-CN">不要在 zip 里面直接双击。</span><span class="l-en" lang="en">Don't run it from inside the zip.</span></small></p></li>
+        <li><span class="n">02</span><p><span class="l-zh" lang="zh-CN">双击<b>「安装 Install.cmd」</b>。</span><span class="l-en" lang="en">Double-click <b>Install.cmd</b>.</span><small><span class="l-zh" lang="zh-CN">如果出现「Windows 已保护你的电脑」，点「更多信息」→「仍要运行」。</span><span class="l-en" lang="en">If Windows says it protected your PC, click More info, then Run anyway.</span></small></p></li>
+        <li><span class="n">03</span><p><span class="l-zh" lang="zh-CN">桌面上出现<b>「英语教练」</b>图标，软件会自动打开。</span><span class="l-en" lang="en">An <b>English Coach</b> icon appears on your desktop and the app opens.</span><small><span class="l-zh" lang="zh-CN">不需要管理员权限；卸载时双击「卸载 Uninstall.cmd」。</span><span class="l-en" lang="en">No administrator rights needed. To remove it, run Uninstall.cmd.</span></small></p></li>
+      </ol>
+      <div class="notes">
+        <div class="note">
+          <h3><span class="l-zh" lang="zh-CN">需要什么</span><span class="l-en" lang="en">Requirements</span></h3>
+          <p><span class="l-zh" lang="zh-CN">Windows 10 或 11、Microsoft Edge（系统自带），并且能访问 YouTube。</span><span class="l-en" lang="en">Windows 10 or 11, Microsoft Edge (built in), and access to YouTube.</span></p>
+        </div>
+        <div class="note">
+          <h3><span class="l-zh" lang="zh-CN">隐私</span><span class="l-en" lang="en">Privacy</span></h3>
+          <p><span class="l-zh" lang="zh-CN">学习记录和收藏只保存在你自己的电脑上。软件没有自己的服务器，不收集、不上传任何个人数据。</span><span class="l-en" lang="en">Your records and saved items stay on your own computer. The app has no server of its own and collects or uploads no personal data.</span></p>
+          <a class="btn primary" href="https://github.com/YangShuo0930/english-coach/releases/download/v1.0.0/english-coach-v1.0.0.zip">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M5 19h14"/></svg>
+            <span class="l-zh" lang="zh-CN">下载 Windows 版</span><span class="l-en" lang="en">Download for Windows</span>
+          </a>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <p>
+      <span class="l-zh" lang="zh-CN">英语教练是一个独立的、非商业的个人英语学习工具，与 YouTube、Google、网易有道、Anthropic 均无关联。视频、字幕和词典内容的版权归各自所有者。软件按「现状」提供，不附带任何保证。</span>
+      <span class="l-en" lang="en">English Coach is an independent, non-commercial learning tool, not affiliated with YouTube, Google, NetEase Youdao or Anthropic. Video, caption and dictionary content belongs to its owners. The software is provided as is, without warranty.</span>
+    </p>
+    <nav>
+      <a href="https://github.com/YangShuo0930/english-coach#disclaimer"><span class="l-zh" lang="zh-CN">完整免责声明</span><span class="l-en" lang="en">Full disclaimer</span></a>
+      <a href="https://github.com/YangShuo0930/english-coach/blob/main/LICENSE"><span class="l-zh" lang="zh-CN">MIT 许可证</span><span class="l-en" lang="en">MIT License</span></a>
+      <a href="https://github.com/YangShuo0930/english-coach">GitHub</a>
+    </nav>
+  </div>
+</footer>
+
+<script>
+  (function () {
+    var root = document.documentElement;
+    var titles = { zh: '英语教练 English Coach · 一句一句练英语听力', en: 'English Coach · Learn English listening one sentence at a time' };
+    function setLang(l) {
+      root.setAttribute('data-lang', l);
+      root.lang = l === 'zh' ? 'zh-CN' : 'en';
+      document.title = titles[l];
+      try { localStorage.setItem('ec-lang', l); } catch (e) {}
+    }
+    document.title = titles[root.getAttribute('data-lang')] || titles.zh;
+    document.querySelector('.lang').addEventListener('click', function () {
+      setLang(root.getAttribute('data-lang') === 'zh' ? 'en' : 'zh');
+    });
+
+    var box = document.getElementById('video'), v = document.getElementById('demo');
+    function start() { v.controls = true; box.classList.add('playing'); v.play(); }
+    box.querySelector('.play').addEventListener('click', start);
+    v.addEventListener('play', function () { v.controls = true; box.classList.add('playing'); });
+  })();
+</script>
+</body>
+</html>
