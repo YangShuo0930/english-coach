@@ -4,7 +4,7 @@ Practise English listening **sentence by sentence** with YouTube videos — a fr
 
 Each sentence plays and then stops, subtitles stay hidden until you want them, and every word is one click away from its meaning.
 
-**Website: [yangshuo0930.github.io/english-coach](https://yangshuo0930.github.io/english-coach/)**, with a 51-second video tour (Chinese voice-over, bilingual captions).
+**Website: [yangshuo0930.github.io/english-coach](https://yangshuo0930.github.io/english-coach/)**, with a 48-second video tour (AI Chinese voice-over made with the open-source [Qwen3-TTS](https://github.com/QwenLM/Qwen3-TTS), bilingual captions).
 
 ![A silent preview: pick a video, listen sentence by sentence, look up a word, save it, and see it in Saved and Study time](docs/demo.webp)
 
@@ -93,7 +93,7 @@ Everything stays on your computer. Study records, saved items and your optional 
 
 **英语教练**是一个免费、开源的 Windows 桌面软件，用 YouTube 视频一句一句地练英语听力：每读完一句自动停下，字幕先藏起来，点单词就能看中文意思。
 
-**项目主页：[yangshuo0930.github.io/english-coach](https://yangshuo0930.github.io/english-coach/)**，可以直接观看带中文配音的介绍视频（51 秒）。也可以[下载 MP4](docs/demo.mp4?raw=true)（约 3.6 MB）。
+**项目主页：[yangshuo0930.github.io/english-coach](https://yangshuo0930.github.io/english-coach/)**，可以直接观看介绍视频（48 秒，AI 中文配音，由开源模型 [Qwen3-TTS](https://github.com/QwenLM/Qwen3-TTS) 生成）。也可以[下载 MP4](docs/demo.mp4?raw=true)（约 3.5 MB）。
 
 ### 主要功能
 
