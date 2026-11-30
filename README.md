@@ -4,7 +4,9 @@ Practise English listening **sentence by sentence** with YouTube videos — a fr
 
 Each sentence plays and then stops, subtitles stay hidden until you want them, and every word is one click away from its meaning.
 
-![Listening page with the dictionary popup](docs/screenshots/listen.png)
+![A 38-second demo: pick a video, listen sentence by sentence, look up a word, save it, and see it in Saved and Study time](docs/demo.webp)
+
+*38-second demo. [Download it as MP4](docs/demo.mp4) (about 3 MB).*
 
 [中文说明见下方](#中文说明)
 
@@ -88,6 +90,8 @@ Everything stays on your computer. Study records, saved items and your optional 
 ## 中文说明
 
 **英语教练**是一个免费、开源的 Windows 桌面软件，用 YouTube 视频一句一句地练英语听力：每读完一句自动停下，字幕先藏起来，点单词就能看中文意思。
+
+演示动图在页面最上方，也可以下载 [MP4 版演示视频](docs/demo.mp4)（38 秒，约 3 MB）。
 
 ### 主要功能
 
