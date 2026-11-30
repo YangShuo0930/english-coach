@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>英语教练</title>
+<link rel="icon" href="icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://i.ytimg.com">
+<link rel="preconnect" href="https://www.youtube.com">
+<link rel="stylesheet" href="style.css">
+<script>
+/* 一打开就用上次选的白天 / 夜间和语言，免得先闪一下白色 */
+try {
+  var s0 = (JSON.parse(localStorage.getItem('english-coach-v1') || '{}').settings) || {}, r0 = document.documentElement;
+  r0.dataset.theme = s0.theme === 'dark' ? 'dark' : 'light';
+  if (s0.lang !== 'zh') { r0.lang = 'en'; document.title = 'English Coach'; }
+  var f0 = { inter: 'family=Inter:wght@400;500;600;700', manrope: 'family=Manrope:wght@400;500;600;700',
+    serif: 'family=Inter:wght@400;500;600;700&family=Newsreader:opsz,wght@6..72,400;6..72,500;6..72,600', system: '' };
+  var k0 = f0.hasOwnProperty(s0.font) ? s0.font : 'inter';
+  r0.dataset.font = k0;
+  if (f0[k0]) document.write('<link id="fontCss" rel="stylesheet" media="print" onload="this.media=\'all\'" href="https://fonts.googleapis.com/css2?' + f0[k0] + '&display=swap">');
+} catch (e) { }
+</script>
+</head>
+<body>
+<div class="app">
+  <aside class="rail">
+    <div class="logo" id="logo"></div>
+    <nav id="nav"></nav>
+    <div class="rail-foot" id="railFoot"></div>
+  </aside>
+  <main id="main"></main>
+</div>
+<div id="toast" role="status" aria-live="polite"></div>
+<script src="data.js" charset="utf-8"></script>
+<script src="weekly.js" charset="utf-8"></script>
+<script src="app.js" charset="utf-8"></script>
+</body>
+</html>

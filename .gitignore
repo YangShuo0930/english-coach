@@ -1,0 +1,9 @@
+# Windows
+Thumbs.db
+desktop.ini
+
+# macOS
+.DS_Store
+
+# release packages are attached on the Releases page, not committed
+*.zip
