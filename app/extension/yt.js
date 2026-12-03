@@ -68,6 +68,44 @@
     const less = document.querySelector('ytd-watch-metadata #collapse');
     if (less) less.click();
   }
+  // 文稿是不是英文：YouTube 有时把带口音的英语认成别的语言（比如荷兰语），自动字幕就成了乱码（规则和软件里的一样）
+  const FOREIGN = new Set(('de het een en van ik je zo dat niet hij uw wanneer voor met zijn ook maar wat naar wordt heeft ' +
+    'der und ist nicht ich sie wir das mit auf ein eine auch sehr le les et est vous nous une des pas qui avec mais sur ' +
+    'el los las que es una por para con pero muy como del está il che non sono della não uma você são').split(' '));
+  const ENW = new Set('the and to of a in is that it you we this for was are have i be with on not they so but what'.split(' '));
+  function notEnglish(text) {
+    const w = String(text || '').toLowerCase().replace(/\d+:\d+/g, ' ').match(/[a-zà-ÿ']+/g) || [];
+    if (w.length < 40) return false;
+    let f = 0, e = 0;
+    for (const x of w) { if (FOREIGN.has(x)) f++; else if (ENW.has(x)) e++; }
+    return f / w.length > 0.04 || e / w.length < 0.08;
+  }
+  // 读文稿面板里的文字：等它不再变化
+  async function readPanel(prev) {
+    let t = '', last = -1;
+    for (let i = 0; i < 60; i++) {
+      await sleep(300);
+      const p = findPanel();
+      t = p ? p.innerText : '';
+      if (prev && t === prev && i < 25) continue;   // 刚换了语言：等新的文稿出来
+      if (t && t.length === last) break;
+      last = t.length;
+    }
+    return t;
+  }
+  // 文稿面板底部的语言菜单里有 English 就换过去；没有就返回 false
+  async function switchToEnglish() {
+    const p = findPanel();
+    if (!p) return false;
+    const items = Array.from(p.querySelectorAll('ytd-transcript-footer-renderer tp-yt-paper-item, ytd-transcript-footer-renderer yt-dropdown-menu a'));
+    const en = items.find(x => /^\s*English\b/i.test(x.textContent || ''));
+    if (!en) return false;
+    const opener = p.querySelector('ytd-transcript-footer-renderer yt-dropdown-menu tp-yt-paper-button, ytd-transcript-footer-renderer #label');
+    if (opener) { opener.click(); await sleep(400); }
+    en.click();
+    await sleep(800);
+    return true;
+  }
   // 软件来取文稿时取不到：马上告诉英语教练原因，它就能显示出来，并接着取下一个视频
   function fail(mode, v, reason) {
     if (mode !== 'fetch') return;
@@ -82,17 +120,14 @@
       let p = findPanel();
       const wasOpen = !!p;
       if (!p && !(await openPanel())) { label('这个视频没有「转写文稿」，只能在英语教练里手动粘贴'); fail(mode, v, 'none'); return; }
-      let t = '', last = -1;
-      for (let i = 0; i < 60; i++) {
-        await sleep(300);
-        p = findPanel();
-        t = p ? p.innerText : '';
-        if (t && t.length === last) break;
-        last = t.length;
-      }
+      let t = await readPanel();
       if (!t) { label('文稿没加载出来，点我再试一次'); fail(mode, v, 'empty'); return; }
-      const cjk = (t.match(/[\u4e00-\u9fff]/g) || []).length, lat = (t.match(/[A-Za-z]/g) || []).length;
-      if (cjk > lat) { label('现在的文稿是中文的：请在文稿面板里换成 English（英语），再点我'); fail(mode, v, 'zh'); return; }
+      const isZh = s => (s.match(/[\u4e00-\u9fff]/g) || []).length > (s.match(/[A-Za-z]/g) || []).length;
+      // 不是英文（中文或别的语言）：先试着在语言菜单里换成 English
+      if ((isZh(t) || notEnglish(t)) && await switchToEnglish()) t = await readPanel(t);
+      if (isZh(t)) { label('现在的文稿是中文的：请在文稿面板里换成 English（英语），再点我'); fail(mode, v, 'zh'); return; }
+      if (notEnglish(t)) { label('这个视频没有英文字幕（YouTube 把语音认成了别的语言），没法精听'); fail(mode, v, 'lang'); return; }
+      p = findPanel();
       if (mode === 'watch' && !wasOpen) closePanel(p);
       const title = document.title.replace(/^\(\d+\)\s*/, '').replace(/ - YouTube$/, '');
       const res = await chrome.runtime.sendMessage({ type: 'ec-tx', close: mode === 'fetch', data: { v, title, dur: 0, text: t, at: Date.now() } });

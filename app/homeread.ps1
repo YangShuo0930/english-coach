@@ -11,7 +11,9 @@ param(
   [string]$Chip64 = '',   # 首页上方的某个分类（UTF-8 再 base64，免得中文和引号在命令行里出问题）
   [string]$Query64 = '',   # 搜索的词（同上）
   [string]$Lang = '',      # 'en'：软件是英文界面，YouTube 也用英文界面读（分类名、「几天前」都是英文）
-  [switch]$Keep            # 读完不关浏览器（暂停页面留着），下次直接用：省掉每次开关浏览器的几秒；「加载更多」接着往下滚
+  [switch]$Keep,           # 读完不关浏览器（暂停页面留着），下次直接用：省掉每次开关浏览器的几秒；「加载更多」接着往下滚
+  [int]$ChipIdx = -1,      # 分类在分类栏里的位置、分类栏一共几个（名字对不上时按位置找，比如界面语言变了）
+  [int]$ChipTotal = 0
 )
 $ErrorActionPreference = 'Stop'
 $Root = $PSScriptRoot
@@ -36,9 +38,20 @@ function Invoke-Cdp($ws, [int]$id, [string]$method, $params, [int]$waitMs = 9000
       $r = $t.Result
       $ms.Write($buf, 0, $r.Count)
     } while (-not $r.EndOfMessage)
-    $o = $utf8.GetString($ms.ToArray()) | ConvertFrom-Json
+    $s = $utf8.GetString($ms.ToArray())
+    if ($s.StartsWith('{"method"')) { continue }   # 页面发来的事件（比如网络请求）：跳过，不解析
+    $o = $s | ConvertFrom-Json
     if ($o.id -eq $id) { return $o }
   }
+}
+# 写结果：先写临时文件再换过去（小服务器读的时候不会读到写了一半的）；正好被读着就等一下再试
+function Write-Out([string]$text) {
+  $tmp = $Out + '.tmp'
+  [System.IO.File]::WriteAllText($tmp, $text, $utf8)
+  for ($k = 0; $k -lt 20; $k++) {
+    try { Move-Item -LiteralPath $tmp -Destination $Out -Force -ErrorAction Stop; return } catch { Start-Sleep -Milliseconds 50 }
+  }
+  [System.IO.File]::WriteAllText($Out, $text, $utf8)
 }
 function Open-Ws([string]$url) {
   $ws = [System.Net.WebSockets.ClientWebSocket]::new()
@@ -82,46 +95,52 @@ if (-not $reuse) {
     ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
   Remove-Item -LiteralPath $portFile, $stateFile -Force -ErrorAction SilentlyContinue
 }
+# 新开的浏览器先开空白页：设好「不加载视频画面、图片和广告」再打开 YouTube（页面出来得快，电脑也不卡）
 $a = @('--headless=new', "--user-data-dir=`"$ProfileDir`"", '--remote-debugging-port=0', '--no-first-run', '--no-default-browser-check',
-  '--hide-crash-restore-bubble', '--mute-audio', '--window-size=1280,1600', "`"$startUrl`"")
+  '--hide-crash-restore-bubble', '--mute-audio', '--window-size=1280,1600', 'about:blank')
 if ($Lang -eq 'en') { $a = @('--lang=en-US') + $a }
 if (-not $reuse) { $proc = Start-Process -FilePath $Edge -ArgumentList $a -WindowStyle Hidden -PassThru }
 $browserWs = $null
 try {
   # 1. 等浏览器写出调试端口（用留着的浏览器就不用等）
-  for ($i = 0; $i -lt 60 -and -not $port; $i++) {
-    Start-Sleep -Milliseconds 250
+  for ($i = 0; $i -lt 150 -and -not $port; $i++) {
+    Start-Sleep -Milliseconds 100
     if (Test-Path -LiteralPath $portFile) {
       $l = @(Get-Content -LiteralPath $portFile -ErrorAction SilentlyContinue)
       if ($l.Count -ge 2 -and $l[0] -match '^\d+$') { $port = $l[0]; $bpath = $l[1] }
     }
   }
   if (-not $port) { throw 'no debug port' }
-  # 2. 找到 YouTube 首页那个标签页，等它加载好
+  # 2. 找到那个标签页（留着的浏览器：YouTube 页面；新开的：空白页）
   $page = $null
-  for ($i = 0; $i -lt 60 -and -not $page; $i++) {
-    Start-Sleep -Milliseconds 500
-    try { $page = ((Invoke-WebRequest "http://127.0.0.1:$port/json" -UseBasicParsing).Content | ConvertFrom-Json) | Where-Object { $_.type -eq 'page' -and $_.url -like 'https://www.youtube.com/*' } | Select-Object -First 1 } catch { }
+  for ($i = 0; $i -lt 100 -and -not $page; $i++) {
+    try { $page = @((Invoke-WebRequest "http://127.0.0.1:$port/json" -UseBasicParsing -TimeoutSec 2).Content | ConvertFrom-Json) | ForEach-Object { $_ } | Where-Object { $_.type -eq 'page' -and (-not $reuse -or $_.url -like 'https://www.youtube.com/*') } | Select-Object -First 1 } catch { }
+    if (-not $page) { Start-Sleep -Milliseconds 100 }
   }
-  if (-not $page) { throw 'no youtube page' }
+  if (-not $page) { throw 'no page' }
   $ws = Open-Ws $page.webSocketDebuggerUrl
-  # 用留着的页面：先让它「醒」过来；来源一样的「加载更多」就停在原来的位置接着往下滚，不然打开新的网址
+  try {
+    [void](Invoke-Cdp $ws 81 'Network.enable' @{ maxTotalBufferSize = 1048576; maxResourceBufferSize = 262144 } 5000)
+    [void](Invoke-Cdp $ws 82 'Network.setBlockedURLs' @{ urls = @('*googlevideo.com*', '*i.ytimg.com*', '*yt3.ggpht.com*', '*yt3.googleusercontent.com*',
+          '*doubleclick.net*', '*googlesyndication.com*', '*googleadservices.com*', '*/pagead/*', '*/ptracking*', '*/api/stats/*', '*play.google.com/log*', '*/youtubei/v1/log_event*') } 5000)
+  } catch { Write-Log ('block failed: ' + $_.Exception.Message) }
+  # 用留着的页面：来源一样的「加载更多」就停在原来的位置接着往下滚；不然（还有新开的浏览器）打开新的网址
   $keepPage = $false
   if ($reuse) {
     $cur = $null
     try { $cur = [System.IO.File]::ReadAllText($stateFile, $utf8) | ConvertFrom-Json } catch { }
     $keepPage = [bool]($More -and $cur -and ([string]$cur.chip -eq $chip) -and ([string]$cur.q -eq $query))
-    if (-not $keepPage) {
-      $origin = (Invoke-Cdp $ws 91 'Runtime.evaluate' @{ expression = 'performance.timeOrigin'; returnByValue = $true }).result.result.value
-      [void](Invoke-Cdp $ws 92 'Page.navigate' @{ url = $startUrl })
-      for ($i = 0; $i -lt 60; $i++) {
-        Start-Sleep -Milliseconds 250
-        try {
-          $v = (Invoke-Cdp $ws (200 + $i) 'Runtime.evaluate' @{ expression = "performance.timeOrigin + '|' + location.hostname + '|' + document.readyState"; returnByValue = $true }).result.result.value
-          $p = "$v".Split('|')
-          if ($p.Count -ge 3 -and $p[0] -ne "$origin" -and $p[1] -eq 'www.youtube.com' -and $p[2] -match 'interactive|complete') { break }
-        } catch { }
-      }
+  }
+  if (-not $keepPage) {
+    $origin = (Invoke-Cdp $ws 91 'Runtime.evaluate' @{ expression = 'performance.timeOrigin'; returnByValue = $true }).result.result.value
+    [void](Invoke-Cdp $ws 92 'Page.navigate' @{ url = $startUrl })
+    for ($i = 0; $i -lt 150; $i++) {
+      Start-Sleep -Milliseconds 100
+      try {
+        $v = (Invoke-Cdp $ws (200 + $i) 'Runtime.evaluate' @{ expression = "performance.timeOrigin + '|' + location.hostname + '|' + document.readyState"; returnByValue = $true } 5000).result.result.value
+        $p = "$v".Split('|')
+        if ($p.Count -ge 3 -and $p[0] -ne "$origin" -and $p[1] -eq 'www.youtube.com' -and $p[2] -match 'interactive|complete') { break }
+      } catch { }
     }
   }
   $ready = $false
@@ -132,20 +151,36 @@ try {
     } catch { }
     if (-not $ready) { Start-Sleep -Milliseconds 500 }
   }
-  # 3. 在页面里读视频列表
-  $js = [System.IO.File]::ReadAllText((Join-Path $Root 'homeread.js'), $utf8)
+  # 3. 在页面里读视频列表。分两次读：第一次读到十几个就先写出来（软件马上显示），第二次接着往下读剩下的
+  $jsTpl = [System.IO.File]::ReadAllText((Join-Path $Root 'homeread.js'), $utf8)
   $old = 'null'
   if ($More -and (Test-Path -LiteralPath $Out)) { $old = [System.IO.File]::ReadAllText($Out, $utf8).Trim(); if (-not $old) { $old = 'null' } }
-  $src = ConvertTo-Json -InputObject ([ordered]@{ chip = $chip; q = $query }) -Compress
-  # 一次要多读几个新视频：搜索第一次 30 个（先快点出结果），分类 40 个，首页 60 个；加载更多每次 30–36 个
-  $want = $(if ($More) { 30 } elseif ($query) { 20 } elseif ($chip) { 24 } else { 30 })
-  $js = $js.Replace('__WANT__', [string]$want).Replace('__SRC__', $src).Replace('__OLD__', $old).Replace('__KEEP__', $(if ($keepPage) { 'true' } else { 'false' }))
-  $r = Invoke-Cdp $ws 1 'Runtime.evaluate' @{ expression = $js; awaitPromise = $true; returnByValue = $true }
-  $val = $r.result.result.value
-  if (-not $val) { throw ('no result ' + ($r.result.exceptionDetails | ConvertTo-Json -Compress -Depth 3)) }
-  [System.IO.File]::WriteAllText($Out, $val, $utf8)
+  $src = ConvertTo-Json -InputObject ([ordered]@{ chip = $chip; q = $query; chipIdx = $ChipIdx; chipTotal = $ChipTotal }) -Compress
+  # 这一轮一共要读几个新视频：首页 30 个，分类 24 个，搜索 20 个；加载更多每次 24 个。第一次先读 12 个
+  $want = $(if ($More) { 24 } elseif ($query) { 20 } elseif ($chip) { 24 } else { 30 })
+  $first = [Math]::Min(12, $want)
+  function Read-List([int]$n, [string]$oldJson, [bool]$keepIt, [bool]$final, [int]$id) {
+    $js = $jsTpl.Replace('__WANT__', [string]$n).Replace('__SRC__', $src).Replace('__OLD__', $oldJson).Replace('__KEEP__', $(if ($keepIt) { 'true' } else { 'false' })).Replace('__FINAL__', $(if ($final) { 'true' } else { 'false' }))
+    $r = Invoke-Cdp $ws $id 'Runtime.evaluate' @{ expression = $js; awaitPromise = $true; returnByValue = $true }
+    $v = $r.result.result.value
+    if (-not $v) { throw ('no result ' + ($r.result.exceptionDetails | ConvertTo-Json -Compress -Depth 3)) }
+    Write-Out $v
+    return $v
+  }
+  $val = Read-List $first $old $keepPage ($first -ge $want) 1
   $o = $val | ConvertFrom-Json
-  Write-Log ('read ' + $(if ($query) { 'search' } elseif ($chip) { 'chip' } else { 'home' }) + ' more=' + [bool]$More + ' signedIn=' + $o.signedIn + ' items=' + @($o.items).Count + ' added=' + $o.added + ' ended=' + $o.ended + ' mainEnded=' + $o.mainEnded + ' chips=' + $o.chips + ' chipsDone=' + @($o.chipsDone).Count)
+  $kind = $(if ($query) { 'search' } elseif ($chip) { 'chip' } else { 'home' })
+  if ($first -lt $want -and $o.signedIn -ne $null -and ($o.signedIn -or $query) -and -not $o.ended -and [int]$o.added -ge $first -and [int]$o.added -lt $want) {
+    Write-Log ('read ' + $kind + ' first ' + $o.added)
+    $val = Read-List ($want - [int]$o.added) $val $true $true 2
+    $o = $val | ConvertFrom-Json
+  }
+  elseif ($first -lt $want) {
+    # 第一次就读完了（到底了 / 没登录 / 分类没打开）：标成最后一次
+    $val = $val -replace '"partial":true', '"partial":false'
+    Write-Out $val
+  }
+  Write-Log ('read ' + $kind + ' more=' + [bool]$More + ' signedIn=' + $o.signedIn + ' items=' + @($o.items).Count + ' added=' + $o.added + ' ended=' + $o.ended + ' chipOk=' + $o.chipOk + ' mainEnded=' + $o.mainEnded + ' chips=' + $o.chips + ' chipsDone=' + @($o.chipsDone).Count)
   if ($Keep) {
     # 4a. 留着浏览器：记下页面现在是哪个来源，把页面上在放的视频（首页顶上的广告片）停掉，省电脑；下次直接用
     #     （不用「冻住」页面：冻过的页面醒来后不再往下加载新视频）

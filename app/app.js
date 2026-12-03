@@ -163,9 +163,58 @@ function load() {
   return blank();
 }
 let S = load();
+/* 存储分两处：视频字幕（每句的文字和时间）很大，放在 IndexedDB（容量很大）；
+   其余学习记录（进度、收藏、学习时间……）放在 localStorage（每个网站只有约 5 MB）。
+   启动时先把字幕从 IndexedDB 读回来（txInit），读好以前不写 localStorage，免得把还没读回来的字幕当成没有。 */
+const txSaved = new Map();   // 视频编号 → 已经写进 IndexedDB 的那份句子（同一个数组就不用再写）
+let txReady = false, txFailed = false, txQueue = Promise.resolve();
+function slimState() {
+  const v = {};
+  for (const [id, x] of Object.entries(S.listen.v || {})) { const { sents, ...rest } = x || {}; v[id] = rest; }
+  return Object.assign({}, S, { listen: Object.assign({}, S.listen, { v }) });
+}
 function save() {
-  try { localStorage.setItem(KEY, JSON.stringify(S)); }
+  if (!txReady && !txFailed) return;   // 还在启动：txInit 结束时会存一次
+  try { localStorage.setItem(KEY, JSON.stringify(txReady ? slimState() : S)); }
   catch (e) { toast(L('保存失败：', 'Could not save: ') + e.message); }
+  syncTx();
+}
+// 把新的 / 变了的字幕写进 IndexedDB，删掉不再需要的
+function syncTx() {
+  if (!txReady) return;
+  const puts = [], dels = [];
+  for (const [id, x] of Object.entries(S.listen.v || {})) {
+    if (x && Array.isArray(x.sents) && txSaved.get(id) !== x.sents) { puts.push({ id, sents: x.sents }); txSaved.set(id, x.sents); }
+  }
+  for (const id of [...txSaved.keys()]) if (!S.listen.v[id]) { dels.push(id); txSaved.delete(id); }
+  if (!puts.length && !dels.length) return;
+  txQueue = txQueue
+    .then(() => DB.tx('tx', 'readwrite', st => { puts.forEach(p => st.put(p)); dels.forEach(d => st.delete(d)); }))
+    .catch(e => { puts.forEach(p => txSaved.delete(p.id)); toast(L('字幕保存失败：', 'Could not save subtitles: ') + ((e && e.message) || e)); });
+}
+// 启动时：读回字幕；旧版存在 localStorage 里的字幕搬到 IndexedDB（搬好以后才把 localStorage 瘦身）
+async function txInit() {
+  try {
+    const recs = await DB.all('tx');
+    const byId = new Map(recs.map(r => [r.id, r.sents]));
+    const moving = Object.entries(S.listen.v || {}).filter(([, x]) => x && Array.isArray(x.sents));
+    if (moving.length) await DB.tx('tx', 'readwrite', st => { moving.forEach(([id, x]) => st.put({ id, sents: x.sents })); });
+    moving.forEach(([id, x]) => txSaved.set(id, x.sents));
+    for (const [id, x] of Object.entries(S.listen.v || {})) {
+      if (x && Array.isArray(x.sents)) continue;
+      const s = byId.get(id);
+      if (Array.isArray(s)) { x.sents = s; txSaved.set(id, s); }
+      else delete S.listen.v[id];   // 字幕找不到了：打开这个视频时会重新去取
+    }
+    const orphans = [...byId.keys()].filter(id => !S.listen.v[id]);
+    if (orphans.length) await DB.tx('tx', 'readwrite', st => { orphans.forEach(id => st.delete(id)); });
+    txReady = true;
+  } catch (e) {
+    txFailed = true;   // IndexedDB 用不了：照旧全部存在 localStorage
+  }
+  dropForeignTranscripts();
+  dropStalePrefetch();
+  save();
 }
 
 let toastTimer;
@@ -183,11 +232,12 @@ const DB = {
   open() {
     if (this.db) return Promise.resolve(this.db);
     return new Promise((res, rej) => {
-      const r = indexedDB.open('english-coach', 2);
+      const r = indexedDB.open('english-coach', 3);
       r.onupgradeneeded = () => {
         const db = r.result;
         if (!db.objectStoreNames.contains('recs')) db.createObjectStore('recs', { keyPath: 'id' });
         if (!db.objectStoreNames.contains('photos')) db.createObjectStore('photos', { keyPath: 'id' });
+        if (!db.objectStoreNames.contains('tx')) db.createObjectStore('tx', { keyPath: 'id' });   // 视频字幕
       };
       r.onsuccess = () => { this.db = r.result; res(this.db); };
       r.onerror = () => rej(r.error);
@@ -760,9 +810,11 @@ function mountSettings() {
    有三种来源（homeUI.view）：首页 { kind: 'home' }、首页上方的某个分类 { kind: 'chip', chip }、搜索 { kind: 'search', q }。
    homeUI.data = 首页 { signedIn, items: [{ v, title, ch, dur, info }], chipList, at }；
    homeUI.feed = 最近一次分类 / 搜索的结果（src 记着是哪个分类或搜的什么）。refreshing 表示正在后台读。
-   mode：'refresh' 重新读一遍（换一批），'more' 往下滑到底时接着加载（新视频接在后面）。 */
+   mode：'refresh' 重新读一遍（换一批），'more' 往下滑到底时接着加载（新视频接在后面）。
+   小服务器分两次读：先读十几个马上显示，再接着读剩下的。shown：这一轮已经显示到第几个（-1 = 新列表还没到）；
+   reqAt：这一轮是什么时候开始读的（用来分辨读到的是不是新列表）。 */
 const homeUI = { data: null, feed: null, loaded: false, refreshing: false, timer: null, waitLogin: false, mode: 'refresh', prevLen: 0,
-  moreEnd: false, moreMsg: '', view: { kind: 'home' }, queued: false };
+  moreEnd: false, moreMsg: '', view: { kind: 'home' }, queued: false, shown: -1, reqAt: 0 };
 // 默认打开左边的「我的 YouTube 主页」；上次停在「推荐视频」就还打开那一栏
 const browseTab = () => (['today', 'study', 'history', 'saved', 'settings'].includes(S.settings.browseTab) ? S.settings.browseTab : 'mine');
 const todayVids = () => allVideos().filter(v => !v.home);
@@ -807,6 +859,8 @@ const viewSrc = () => ({ chip: homeUI.view.kind === 'chip' ? homeUI.view.chip : 
 function viewItems() {
   if (homeUI.view.kind === 'home') return (homeUI.data && homeUI.data.signedIn && homeUI.data.items) || null;
   const f = homeUI.feed, s = viewSrc();
+  // 旧版读的分类列表（没有 chipOk）：那时分类其实没切换成功，读到的是首页的视频，不算，重新读
+  if (f && s.chip && f.chipOk === undefined) return null;
   return (f && f.src && (f.src.chip || '') === s.chip && (f.src.q || '') === s.q && f.items) || null;
 }
 const viewData = () => (homeUI.view.kind === 'home' ? homeUI.data : homeUI.feed);
@@ -825,26 +879,36 @@ const onMineTab = () => current === 'browse' && browseTab() === 'mine';
 function setView(view) {
   homeUI.view = view;
   homeUI.moreEnd = false; homeUI.moreMsg = '';
+  cancelPrefetch();
   S.settings.browseTab = 'mine'; save();
   render();
   $('#main').scrollTop = 0;
   if (view.kind !== 'home' || !(homeUI.data && homeUI.data.signedIn)) { if (view.kind === 'search' || !viewItems()) homeRefresh(true); }
+  else prefetchTop();
 }
 // 后台读一次（more = 往下滑到底，接着加载更多）。YouTube 窗口开着的时候读不了（同一个资料夹不能同时开两个浏览器）
 async function homeRefresh(manual, more = false) {
   if (homeUI.refreshing) {
     // 正在读别的：换了来源就等这次读完马上接着读新的
-    if (!more) { homeUI.queued = true; if (onMineTab()) render(); }
+    if (!more) { homeUI.queued = true; if (onMineTab()) paintHomeBusy(); }
     return;
   }
+  if (!more) cancelPrefetch();
   const s = viewSrc();
-  const qs = [more ? 'more=1' : '', EN() ? 'lang=en' : '', s.chip ? 'chip64=' + encodeURIComponent(b64(s.chip)) : '', s.q ? 'q64=' + encodeURIComponent(b64(s.q)) : ''].filter(Boolean).join('&');
+  // 分类在分类栏里的位置也一起发过去：YouTube 的界面语言变了、名字对不上时按位置找
+  const chips = (homeUI.data && homeUI.data.chipList) || [], ci = s.chip ? chips.indexOf(s.chip) : -1;
+  const qs = [more ? 'more=1' : '', EN() ? 'lang=en' : '', s.chip ? 'chip64=' + encodeURIComponent(b64(s.chip)) : '', ci >= 0 ? `ci=${ci}&ct=${chips.length}` : '',
+    s.q ? 'q64=' + encodeURIComponent(b64(s.q)) : ''].filter(Boolean).join('&');
   let res = 'error';
   try { res = (await (await fetch('/__home/refresh' + (qs ? '?' + qs : ''), { method: 'POST', headers: { 'X-EC': '1' } })).json()).result; } catch (e) { res = 'error'; }
   if (res === 'started' || res === 'running') {
     homeUI.refreshing = true;
+    // 'running'：小服务器正在读别的（比如刚打开软件时自动刷新的首页）：等它读完，再读一次现在要看的
+    if (res === 'running' && !more) homeUI.queued = true;
     homeUI.mode = more ? 'more' : 'refresh';
     homeUI.prevLen = (viewItems() || []).length;
+    homeUI.shown = more ? homeUI.prevLen : -1;
+    homeUI.reqAt = Date.now();
     homeUI.moreMsg = '';
     if (!more) homeUI.moreEnd = false;
     homePoll();
@@ -854,24 +918,76 @@ async function homeRefresh(manual, more = false) {
       : L('现在没法读取：请从桌面的「英语教练」图标重新打开软件', "Can't load right now: please reopen the app from its desktop icon");
     if (more) homeUI.moreMsg = msg; else if (manual) toast(msg);
   }
-  if (onMineTab()) { if (more) paintMore(); else render(); }
+  if (onMineTab()) { if (more) paintMore(); else paintHomeBusy(); }
 }
+// 读的时候每 0.5 秒看一下：读到一批就马上显示（不用等全部读完）
 function homePoll() {
   clearInterval(homeUI.timer);
   const t0 = Date.now();
+  let busy = false;
   homeUI.timer = setInterval(async () => {
-    await homeLoad();
-    if (homeUI.refreshing && Date.now() - t0 < 110000) return;
-    clearInterval(homeUI.timer); homeUI.timer = null; homeUI.refreshing = false;
-    if (homeUI.data && homeUI.data.signedIn) homeUI.waitLogin = false;
-    if (homeUI.queued) { homeUI.queued = false; homeRefresh(false); return; }
-    const len = (viewItems() || []).length;
-    if (homeUI.mode === 'more') {
-      // 这次一个新视频都没加到，就当作暂时没有更多了（点「刷新」可以换一批）
-      homeUI.moreEnd = !viewItems() || len <= homeUI.prevLen || len >= 480;
-      if (onMineTab() && $('.yb-grid')) appendHome(homeUI.prevLen); else if (onMineTab()) render();
-    } else if (onMineTab()) render();
-  }, 700);
+    if (busy) return;
+    busy = true;
+    try {
+      await homeLoad();
+      const running = homeUI.refreshing && Date.now() - t0 < 110000;
+      if (!running) {
+        clearInterval(homeUI.timer); homeUI.timer = null; homeUI.refreshing = false;
+        if (homeUI.data && homeUI.data.signedIn) homeUI.waitLogin = false;
+        if (homeUI.queued) { homeUI.queued = false; homeRefresh(false); return; }
+      }
+      if (onMineTab()) paintHomeItems(!running);
+    } finally { busy = false; }
+  }, 500);
+}
+// 读到的视频一批一批显示：新列表的第一批到了，就把列表换掉（只换列表，页面其他地方不动，不会闪）；后面读到的接在后面。
+// final：这一轮读完了
+function paintHomeItems(final) {
+  const items = viewItems(), d = viewData(), grid = $('.yb-grid');
+  if (homeUI.shown < 0) {
+    const isNew = !!(items && d && (d.at || 0) >= homeUI.reqAt - 1500);
+    if (!isNew) { if (final) { homeUI.shown = (items || []).length; render(); prefetchTop(); } return; }
+    if (!grid || !$('#hCount') || !items.length) {
+      // 页面上还没有列表（比如之前是空的）：整页画一次
+      homeUI.shown = items.length;
+      render();
+      if (final) prefetchTop();
+      return;
+    }
+    homeUI.shown = 0;
+    grid.innerHTML = '';
+    const m = $('#main'), top = grid.getBoundingClientRect().top;
+    if (top < 0 && m) m.scrollTop += top - 120;   // 换了一批：回到列表开头
+  }
+  if (items && items.length > homeUI.shown && $('.yb-grid')) { appendHome(homeUI.shown); homeUI.shown = items.length; }
+  if (final) {
+    if (homeUI.mode === 'more') homeUI.moreEnd = !items || items.length <= homeUI.prevLen || items.length >= 480;
+    const g = $('.yb-grid');
+    if (g && !g.querySelector('.yv')) { render(); return; }   // 一个也没有：整页画一次，显示「没有视频」的说明
+  }
+  const h = $('#hCount');
+  if (h) h.textContent = homeCountText();
+  paintHomeBusy();
+  paintMore();
+  if (final) { prefetchTop(); setTimeout(checkMore, 400); }
+}
+// 顶上那条「正在读取……」和「刷新」按钮：只改这两处，不重画页面
+function busyHtml() {
+  const v = homeUI.view;
+  const doing = v.kind === 'search' ? L(`正在搜索「${esc(v.q)}」`, `Searching "${esc(v.q)}"`) : v.kind === 'chip' ? L(`正在读取「${esc(v.chip)}」分类`, `Loading "${esc(chipText(v.chip))}"`) : L('正在后台读取你的 YouTube 主页', 'Loading your YouTube home feed in the background');
+  return `<div class="yh-busy"><span>${ic('clock', 14)}${doing}${L('（不会打开窗口），先出来的几个马上就显示……', ' (no window opens); the first ones show up in a few seconds…')}</span><i></i></div>`;
+}
+const showBusy = () => homeUI.refreshing && ((homeUI.mode !== 'more' && homeUI.shown < 0) || homeUI.queued);
+function paintHomeBusy() {
+  const grid = $('.yb-grid');
+  if (!grid) { render(); return; }
+  const b = $('.yh-busy');
+  if (showBusy()) {
+    if (b) b.outerHTML = busyHtml();
+    else ($('.yh-head') || grid).insertAdjacentHTML('beforebegin', busyHtml());
+  } else if (b) b.remove();
+  const hr = $('#hRefresh');
+  if (hr) hr.disabled = homeUI.refreshing;
 }
 function hhmm(ts) { const d = new Date(ts); return `${mdText(d)} ${pad(d.getHours())}:${pad(d.getMinutes())}`; }
 const homeList = items => (S.settings.homeAll ? items : items.filter(it => isEnTitle(it.title)));
@@ -885,22 +1001,46 @@ function homeCountText() {
 function paintMore() {
   const m = $('#hMore');
   if (!m) return;
-  const loading = homeUI.refreshing && homeUI.mode === 'more';
+  const loading = homeUI.refreshing && (homeUI.mode === 'more' || homeUI.shown >= 0);
   m.classList.toggle('busy', loading);
-  m.innerHTML = loading ? `<i></i><span>${L('正在加载更多视频（不会打开窗口），大约 10–20 秒……', 'Loading more videos in the background (no window opens), about 10–20 s…')}</span>`
+  m.innerHTML = loading ? `<i></i><span>${L('正在加载更多视频（不会打开窗口），读到就接在下面……', 'Loading more videos in the background (no window opens); they appear below as they come…')}</span>`
     : `<span>${homeUI.moreMsg ? esc(homeUI.moreMsg) : homeUI.moreEnd ? L('暂时没有更多了。可以点上面的「刷新」换一批。', 'No more for now. Click Refresh above for a new batch.') : L('往下滑会自动加载更多', 'Scroll down to load more')}</span>`;
 }
 // 点封面进入精听。主页上的视频第一次点开时存进「我添加的」，精听进度才能保存
+// 鼠标在封面上停一下：多半要点它了，先在后台取它的字幕。排着队还没开始的预先准备让开，它排到下一个
 function hoverPrefetch(id) {
   const v = findVid(id), y = v && ytIdOf(v);
   if (!v || !y || !needsFetch(v) || S.noTx[y] || listenUI.fx[y]) return;
-  if (Object.values(listenUI.fx).some(f => FX_LIVE.includes(f.state))) return;   // 一次只预先取一个，不抢正在取的
+  if (Object.values(listenUI.fx).some(f => FX_LIVE.includes(f.state) && !f.bg)) return;   // 你正在等的那个优先，不抢
+  cancelPrefetch();
   requestFetch(v, 'bg');
+}
+// 列表出来以后：先在后台准备最前面两个英文视频的字幕（点进去就不用等）。正在取别的就不加
+function prefetchTop() {
+  if (location.protocol === 'file:' || !onMineTab() || document.visibilityState !== 'visible') return;
+  if (Object.values(listenUI.fx).some(f => FX_LIVE.includes(f.state))) return;
+  let n = 0;
+  for (const it of homeList(viewItems() || []).slice(0, 4)) {
+    if (n >= 2) break;
+    if (!isEnTitle(it.title) || S.noTx[it.v] || listenUI.fx[it.v]) continue;
+    const v = findVid(it.v);
+    if (!v || !needsFetch(v)) continue;
+    requestFetch(v, 'bg');
+    n++;
+  }
+}
+// 换了列表 / 换了一批：还在排队、预先准备的不用取了（正在取的那个让它取完）
+function cancelPrefetch() {
+  for (const [y, f] of Object.entries(listenUI.fx)) {
+    if (!f.bg || f.state !== 'queued') continue;
+    delete listenUI.fx[y];
+    fetch(`/__fetch/cancel?v=${y}`, { method: 'POST', headers: { 'X-EC': '1' } }).catch(() => {});
+  }
 }
 function bindYv(root) {
   root.querySelectorAll('[data-yv]').forEach(b => {
     let t = null;
-    b.onmouseenter = () => { clearTimeout(t); t = setTimeout(() => hoverPrefetch(b.dataset.yv), 600); };
+    b.onmouseenter = () => { clearTimeout(t); t = setTimeout(() => hoverPrefetch(b.dataset.yv), 350); };
     b.onmouseleave = () => clearTimeout(t);
   });
   root.querySelectorAll('[data-yv]').forEach(b => b.onclick = e => {
@@ -962,8 +1102,7 @@ function chipBarHtml() {
 function mineHtml() {
   if (!homeUI.loaded) return `<div class="empty">${L('正在读取……', 'Loading…')}</div>`;
   const d = homeUI.data, busy = homeUI.refreshing, v = homeUI.view;
-  const doing = v.kind === 'search' ? L(`正在搜索「${esc(v.q)}」`, `Searching "${esc(v.q)}"`) : v.kind === 'chip' ? L(`正在读取「${esc(v.chip)}」分类`, `Loading "${esc(chipText(v.chip))}"`) : L('正在后台读取你的 YouTube 主页', 'Loading your YouTube home feed in the background');
-  const wait = busy && (homeUI.mode !== 'more' || homeUI.queued) ? `<div class="yh-busy"><span>${ic('clock', 14)}${doing}${L('（不会打开窗口），大约 10–20 秒……', ' (no window opens), about 10–20 s…')}</span><i></i></div>` : '';
+  const wait = showBusy() ? busyHtml() : '';
   if (v.kind !== 'search' && (!d || !d.signedIn)) {
     return wait + `<section class="panel yh-connect">
       <h2>${L('连接你的 YouTube', 'Connect your YouTube')}</h2>
@@ -1297,6 +1436,7 @@ const Views = {
       paintMore();
       paintStudy();
       setTimeout(checkMore, 400);
+      if (browseTab() === 'mine' && !homeUI.refreshing) setTimeout(prefetchTop, 800);
     }
   },
 
@@ -1318,7 +1458,10 @@ const Views = {
           <button class="lp-fav ${S.savedVideos[v.id] ? 'on' : ''}" id="lFav">${ic('bookmark', 15)}${S.savedVideos[v.id] ? L('已收藏', 'Saved') : L('收藏视频', 'Save video')}</button>
           <a class="link" id="lOpen" href="${esc(watchUrl(v, cur ? cur.s : null))}" target="_blank" rel="noopener">${L('在 YouTube 打开 ›', 'Open on YouTube ›')}</a>
         </div>` : `<div class="lp-bar"><div class="lp-bt"><b>${esc(v.title)}</b></div><a class="link" id="lOpen" href="${esc(watchUrl(v, cur ? cur.s : null))}" target="_blank" rel="noopener">${L('在 YouTube 打开 ›', 'Open on YouTube ›')}</a></div>`;
-      if (!it) return head + `<div class="page wide">${picker}
+      // 字幕还在准备（YouTube 视频、没说过没有字幕）：先把播放器放出来，可以先看；字幕到了直接接上（不重新加载播放器）
+      const wait = !it && canAutoFetch(v) && !S.noTx[ytIdOf(v)];
+      listenUI.waitingFor = wait ? v.id : null;
+      if (!it && !wait) return head + `<div class="page wide">${picker}
         <section class="panel">
           ${canAutoFetch(v)
             ? `<div class="sec-h"><h2>${L('自动取文稿', 'Getting the transcript')}</h2><span class="lf-pct" id="lfPct"></span></div>
@@ -1332,25 +1475,15 @@ const Views = {
           <div class="sec-h"><h2>${L('直接看视频', 'Just watch')}</h2><span class="muted">${L('没有英文字幕的视频没法一句一句精听，可以直接看；想练精听，回到列表换一个有字幕的视频', "Without English subtitles this video can't be practised sentence by sentence, but you can watch it here. To practise, go back and pick a video with subtitles")}</span></div>
           <div class="lp-plain-frame"><iframe src="https://www.youtube.com/embed/${ytIdOf(v)}?rel=0&iv_load_policy=3&playsinline=1&hl=en" title="${esc(v.title)}" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe></div>
         </section>` : ''}
-        <section class="panel">
-          <details class="lp-manual"><summary>${L('或者手动复制粘贴', 'Or paste it yourself')}</summary>
-            <ol class="lp-steps" style="margin-top:14px">
-              <li>${L('在 YouTube 视频下方的简介里点「...更多」，往下找到「转写文稿」，点「显示转写文稿」。', 'On YouTube, click "...more" in the description under the video, scroll down and click "Show transcript".')}</li>
-              <li>${L('右边会出现带时间的文稿。点第一句的开头，滚到最后，按住 Shift 点最后一句的末尾，再按 Ctrl + C 复制。', 'The transcript with timestamps appears on the right. Click at the start of the first line, scroll to the end, Shift-click the end of the last line, then press Ctrl + C.')}</li>
-              <li>${L('回到这里，在下面的框里按 Ctrl + V 粘贴，会自动分好句子。', 'Come back here and press Ctrl + V in the box below. It is split into sentences automatically.')}</li>
-            </ol>
-            <textarea id="lText" rows="7" placeholder="${L('把转录稿粘贴到这里。带时间（比如 0:08）的文稿，每一句都能播放原声。', 'Paste the transcript here. With timestamps (like 0:08), every sentence can play the original audio.')}"></textarea>
-            <div class="actions"><button class="btn dark" id="lMake">${ic('check', 16, 1.8)}${L('生成句子', 'Make sentences')}</button><span class="hint">${L('没有时间的文稿也能用，只是改成电脑朗读。', 'Transcripts without timestamps work too; the computer reads them aloud instead.')}</span></div>
-          </details>
-        </section></div>`;
+        <section class="panel">${manualHtml()}</section></div>`;
       return head + `<div class="page wide">${picker}
         <section class="panel">
           <div class="lp-top">
             <div class="lp-frame"><div id="ytHost"></div>${ytIdOf(v) ? `<img class="lp-poster" id="lPoster" src="https://i.ytimg.com/vi/${ytIdOf(v)}/maxresdefault.jpg" alt="" onload="thumbFix(this)" onerror="thumbFix(this, 1)">` : ''}<div class="lp-shield" id="lShield" title="${L('点画面：暂停 / 继续', 'Click the video: pause / continue')}"></div><div class="lp-msg" id="lMsg" hidden></div></div>
-            <div class="lp-card" id="lCard"></div>
+            <div class="lp-card" id="lCard">${wait ? waitCardHtml() : ''}</div>
           </div>
           <p class="hint" style="margin:18px 0 0">${L('每读完一句会自动停下，点「继续」再往下读（直接点视频画面也一样）。快捷键：空格 继续 · ↑ 再播放一遍 · ↓ 显示 / 隐藏字幕 · ← → 上一句 / 下一句。如果视频开头先放广告，等广告放完再点「继续」。', 'The video stops after each sentence; click Continue to go on (clicking the video works too). Shortcuts: Space continue · ↑ replay · ↓ show / hide subtitles · ← → previous / next sentence. If the video starts with an ad, wait until it ends, then click Continue.')}</p>
-          <div class="lp-claude">
+          <div class="lp-claude" data-need-tx ${wait ? 'hidden' : ''}>
             <div><b>${L('精听完了？', 'Finished listening?')}</b><span>${L('点按钮会打开 Claude 的 Chat，视频和文稿都已经填好，按回车就能聊这个视频：聊内容、回答 Claude 的提问、学里面值得学的表达，也可以用语音聊。', "The button opens a Claude chat with the video and transcript already filled in. Press Enter to talk about the video: its content, Claude's questions, and the expressions worth learning. Voice chat works too.")}</span>
               <span class="lp-chat">${claudeChatId()
                 ? `${ic('star', 13)}${L('发到你置顶的学习对话', 'Goes to your pinned study chat')} · <button class="link" id="lChatSet">${L('更换', 'Change')}</button> · <button class="link" id="lChatClear">${L('改回每次新建', 'Use a new chat each time')}</button>`
@@ -1360,9 +1493,10 @@ const Views = {
         </section>
         <section class="panel">
           <div class="sec-h"><h2>${L('全部句子', 'All sentences')}</h2><span class="muted">${L('还没听到的句子先模糊显示，点一下就跳到那一句', "Sentences you haven't reached yet are blurred; click one to jump to it")}</span></div>
-          <div class="lp-list" id="lList"></div>
-          <div class="actions"><button class="btn sm" id="lRedo">${ic('edit', 15)}${L('重新粘贴转录稿', 'Paste the transcript again')}</button><button class="btn sm plain" id="lReset">${L('清空这个视频的精听进度', 'Reset progress for this video')}</button></div>
+          <div class="lp-list" id="lList">${wait ? `<p class="hint lp-list-wait">${L('字幕准备好以后，所有句子会出现在这里。', 'All sentences appear here once the subtitles are ready.')}</p>` : ''}</div>
+          <div class="actions" data-need-tx ${wait ? 'hidden' : ''}><button class="btn sm" id="lRedo">${ic('edit', 15)}${L('重新粘贴转录稿', 'Paste the transcript again')}</button><button class="btn sm plain" id="lReset">${L('清空这个视频的精听进度', 'Reset progress for this video')}</button></div>
         </section>
+        ${wait ? `<section class="panel" id="lManual">${manualHtml()}</section>` : ''}
       </div>`;
     },
     mount() {
@@ -1375,6 +1509,8 @@ const Views = {
         lf.innerHTML = ic('bookmark', 15) + (on ? L('已收藏', 'Saved') : L('收藏视频', 'Save video'));
       };
       recordHistory(listenVideo());   // 记进历史记录
+      const itOpen = S.listen.v[listenVideo().id];
+      if (itOpen && itOpen.pre) { delete itOpen.pre; delete itOpen.preAt; save(); }   // 打开过了：不再算「预先准备、没打开过」
       const sel = $('#lVid');
       if (sel) sel.onchange = () => { S.listen.cur = sel.value; listenUI.show = false; save(); render(); };
       const mk = $('#lMake');
@@ -1444,7 +1580,7 @@ const Views = {
       const shield = $('#lShield');
       if (shield) shield.onclick = () => {
         const it2 = S.listen.v[listenVideo().id];
-        if (!it2) return;
+        if (!it2) { togglePlay(); return; }   // 字幕还在准备：点画面就是普通的播放 / 暂停
         if (ytPlaying()) { ytPause(); return; }
         // 句子中间暂停的：从停下的地方接着放（读完这一句自动停）；一句读完停下的：「继续」到下一句
         let st = -1;
@@ -1995,6 +2131,7 @@ const FX_LIVE = ['wait', 'queued', 'running'];
 const FX_WHY_EN = {
   none: "This video has no subtitles on YouTube (gameplay and music videos often only have background sound), so it can't be practised sentence by sentence. You can watch it below, or go back and pick a video with subtitles.",
   zh: 'This video only has a Chinese transcript. Please paste an English one below.',
+  lang: "This video has no English subtitles on YouTube. Its only auto-captions were made in another language (YouTube misheard the speech, for example as Dutch), so they are wrong and can't be used. You can watch it below, or go back and pick another video.",
   empty: 'The transcript did not load. Click "Try again".',
   timeout: 'Still nothing after a minute. Click "Try again".',
   parse: 'No sentences found in the transcript. You can paste it below instead.',
@@ -2005,19 +2142,68 @@ const fxWhy = r => (EN() ? FX_WHY_EN[r] || FX_WHY_EN.error : FX_WHY[r] || FX_WHY
 const FX_WHY = {
   none: '这个视频在 YouTube 上没有字幕（比如游戏实况、音乐，常常只有背景声音），没法一句一句精听。可以在下面直接看，或者回到列表换一个有字幕的视频。',
   zh: '这个视频的文稿只有中文版，请用下面的手动粘贴。',
+  lang: '这个视频在 YouTube 上没有英文字幕：只有自动识别出的其他语言字幕（YouTube 把英语听成了别的语言，比如荷兰语），内容是错的，没法精听。可以在下面直接看，或者回到列表换一个视频。',
   empty: '文稿没加载出来，点「重新获取」再试一次。',
   timeout: '等了 1 分钟还没取到，点「重新获取」再试一次。',
   parse: '取到的文稿认不出句子，可以用下面的手动粘贴。',
   server: '现在没法自动取文稿：请从桌面的「英语教练」图标重新打开软件，或者用下面的手动粘贴。',
   error: '这次没取到，点「重新获取」再试一次。'
 };
-// how：'bg' 后台预先准备；'front' 正在看的视频，排到最前面；'retry' 点了「重新获取」
+/* 字幕是不是英文：YouTube 有时把带口音的英语认成别的语言（比如荷兰语），自动字幕就成了乱码。
+   数一数其他语言里常见、英语里几乎不用的小词，和英语最常见的小词：前者超过 4%、或者后者不到 8%，就不是英文。
+   （用 77 个真实英文文稿试过：前者最多 0.2%，后者最少 22.6%） */
+const FOREIGN_WORDS = new Set(('de het een en van ik je zo dat niet hij uw wanneer voor met zijn ook maar wat naar wordt heeft ' +
+  'der und ist nicht ich sie wir das mit auf ein eine auch sehr le les et est vous nous une des pas qui avec mais sur ' +
+  'el los las que es una por para con pero muy como del está il che non sono della não uma você são').split(' '));
+const EN_WORDS = new Set('the and to of a in is that it you we this for was are have i be with on not they so but what'.split(' '));
+function notEnglish(text) {
+  const w = String(text || '').toLowerCase().replace(/\d+:\d+/g, ' ').match(/[a-zà-ÿ']+/g) || [];
+  if (w.length < 40) return false;
+  let f = 0, e = 0;
+  for (const x of w) { if (FOREIGN_WORDS.has(x)) f++; else if (EN_WORDS.has(x)) e++; }
+  return f / w.length > 0.04 || e / w.length < 0.08;
+}
+// 以前存下的「其他语言自动字幕」（那时还没有这个检查）：去掉，标成「字幕不是英文」（启动读回字幕以后调用）
+function dropForeignTranscripts() {
+  try {
+    let n = 0;
+    for (const id of Object.keys(S.listen.v)) {
+      const it = S.listen.v[id];
+      if (!it || !Array.isArray(it.sents) || !notEnglish(it.sents.map(x => x.t).join(' '))) continue;
+      const v = (S.videos || []).find(x => x && x.id === id);
+      const m = v && /[?&]v=([\w-]{11})/.exec(v.url || '');
+      const y = m ? m[1] : (/^[\w-]{11}$/.test(id) ? id : null);
+      delete S.listen.v[id];
+      if (y) S.noTx[y] = 'lang';
+      n++;
+    }
+    return n;
+  } catch (e) { return 0; /* 检查失败就保持原样 */ }
+}
+// 预先准备好、但一直没打开过的视频字幕：放了 3 天以上就删掉（真打开时会重新去取），免得越存越多。
+// 打开过的（历史记录里有）、收藏的、正在看的都不动
+function dropStalePrefetch() {
+  try {
+    const cut = Date.now() - 3 * 864e5;
+    let n = 0;
+    for (const [id, x] of Object.entries(S.listen.v)) {
+      if (!x || !x.pre || (x.preAt || 0) > cut || id === S.listen.cur || S.history[id] || S.savedVideos[id]) continue;
+      delete S.listen.v[id];
+      const k = (S.videos || []).findIndex(y => y && y.id === id && y.home);
+      if (k >= 0) S.videos.splice(k, 1);
+      n++;
+    }
+    return n;
+  } catch (e) { return 0; }
+}
+// how：'bg' 后台预先准备；'front' 正在看的视频，排到最前面（正在预先准备别的，就先让给它）；'retry' 点了「重新获取」
 async function requestFetch(v, how = 'bg') {
   if (!v || !canAutoFetch(v)) return;
   const y = ytIdOf(v), f = listenUI.fx[y];
   const live = f && FX_LIVE.includes(f.state);
-  if (how !== 'retry' && f && (f.state === 'running' || f.state === 'failed' || (live && how === 'bg'))) return;
-  listenUI.fx[y] = live && how !== 'retry' ? Object.assign(f, { miss: 0 }) : { state: 'wait', at: Date.now(), miss: 0 };
+  const promote = how === 'front' && live && f.bg;   // 预先准备着的视频，现在你点开了：告诉小服务器它是你正在等的
+  if (how !== 'retry' && !promote && f && (f.state === 'running' || f.state === 'failed' || (live && how === 'bg'))) return;
+  listenUI.fx[y] = live && how !== 'retry' ? Object.assign(f, { miss: 0, bg: how === 'bg' && f.bg }) : { state: 'wait', at: Date.now(), miss: 0, bg: how === 'bg' };
   paintFetch();
   const q = how === 'front' ? '&front=1' : how === 'retry' ? '&front=1&force=1' : '';
   let ok = false;
@@ -2031,7 +2217,7 @@ async function prefetchAll() {
   // 只预先准备今天的视频；主页上的视频点开时再取
   for (const v of todayVids().filter(needsFetch)) await requestFetch(v, 'bg');
 }
-// 有视频在取的时候：每 0.4 秒刷新一下进度条，每 1.2 秒问一次小服务器
+// 有视频在取的时候：每 0.4 秒刷新一下进度条；你正在等的视频每 0.4 秒问一次小服务器，只是预先准备的每 0.8 秒问一次
 function fetchLoop() {
   if (listenUI.fxTimer) return;
   listenUI.fxTick = 0;
@@ -2039,7 +2225,8 @@ function fetchLoop() {
     const live = Object.keys(listenUI.fx).filter(k => FX_LIVE.includes(listenUI.fx[k].state));
     if (!live.length) { clearInterval(listenUI.fxTimer); listenUI.fxTimer = null; paintFetch(); return; }
     paintFetch();
-    if (listenUI.fxTick++ % 2 || listenUI.fxBusy) return;
+    const urgent = live.some(k => !listenUI.fx[k].bg);
+    if ((listenUI.fxTick++ % 2 && !urgent) || listenUI.fxBusy) return;
     listenUI.fxBusy = true;
     try { await pollFetch(live); } finally { listenUI.fxBusy = false; }
   }, 400);
@@ -2053,11 +2240,12 @@ async function pollFetch(live) {
   for (const k of live) {
     const f = listenUI.fx[k];
     if (!f || !FX_LIVE.includes(f.state)) continue;
-    if (st.running === k) Object.assign(f, { state: 'running', t0: Date.now() - (st.elapsed || 0) * 1000, got: !!st.done, miss: 0 });
+    const wasBg = !!f.bg;
+    if (st.running === k) Object.assign(f, { state: 'running', t0: f.state === 'running' && f.t0 ? f.t0 : Date.now() - (st.elapsed || 0) * 1000, got: !!st.done, miss: 0 });
     else if (queue.includes(k)) Object.assign(f, { state: 'queued', ahead: queue.indexOf(k) + (st.running ? 1 : 0), miss: 0 });
     else if (st.failed && st.failed[k]) {
       listenUI.fx[k] = { state: 'failed', reason: st.failed[k], at: Date.now() };
-      if (['none', 'zh'].includes(st.failed[k])) {
+      if (['none', 'zh', 'lang'].includes(st.failed[k])) {
         // 记住这个视频没有英文字幕：卡片上标出来；正开着它的精听页，就换成「直接看视频」
         S.noTx[k] = st.failed[k]; save();
         const cv = listenVideo();
@@ -2065,8 +2253,10 @@ async function pollFetch(live) {
       }
     }
     else if (++f.miss >= 4 && Date.now() - f.at > 5000) listenUI.fx[k] = { state: 'failed', reason: 'error', at: Date.now() };
-    // 没加载出来 / 超时 / 出错：自动再试一次（「没有文稿」「只有中文」这种再试也一样，就不试了）
+    // 没加载出来 / 超时 / 出错：自动再试一次（「没有文稿」「只有中文」这种再试也一样，就不试了）。
+    // 只是预先准备的视频不重试，忘掉就好：真点开它时会重新去取
     const g = listenUI.fx[k];
+    if (wasBg && g && g.state === 'failed' && ['empty', 'timeout', 'error'].includes(g.reason)) { delete listenUI.fx[k]; continue; }
     if (g && g.state === 'failed' && ['empty', 'timeout', 'error'].includes(g.reason) && !listenUI.retried.has(k)) {
       listenUI.retried.add(k);
       const v = allVideos().find(x => ytIdOf(x) === k) || findVid(k);
@@ -2092,7 +2282,7 @@ function cardStatus(x) {
   const li = S.listen.v[x.id];
   if (li) { const f = Math.min(li.sents.length, farOf(li) + 1); return { text: f > 0 ? L(`听到第 ${f} / ${li.sents.length} 句`, `Up to sentence ${f} of ${li.sents.length}`) : L(`${li.sents.length} 句 · 还没开始`, `${li.sents.length} sentences · not started`), pct: null }; }
   const nt = S.noTx[ytIdOf(x)];
-  if (nt) return { text: nt === 'zh' ? L('只有中文字幕 · 不能精听', "Chinese subtitles only · can't practise") : L('没有字幕 · 不能精听', "No subtitles · can't practise"), pct: null };
+  if (nt) return { text: nt === 'zh' ? L('只有中文字幕 · 不能精听', "Chinese subtitles only · can't practise") : nt === 'lang' ? L('没有英文字幕 · 不能精听', "No English subtitles · can't practise") : L('没有字幕 · 不能精听', "No subtitles · can't practise"), pct: null };
   const fv = fetchView(x);
   if (!fv) return { text: '', pct: null };   // 还没开始取文稿：卡片上不写字
   if (fv.state === 'failed') return { text: L('没取到文稿，点开看看', 'No transcript yet · open to check'), pct: null };
@@ -2123,6 +2313,46 @@ function paintFetch() {
   act.hidden = !(fv.state === 'failed' || fv.state === 'idle' || (fv.state === 'running' && fv.e > 25));
   const label = fv.state === 'idle' ? L('获取文稿', 'Get transcript') : L('重新获取', 'Try again');
   if (act.dataset.l !== label) { act.dataset.l = label; $('#lFetch').innerHTML = ic('download', 15) + label; }
+}
+// 手动复制粘贴文稿的说明和输入框（取不到文稿时用）
+function manualHtml() {
+  return `<details class="lp-manual"><summary>${L('或者手动复制粘贴', 'Or paste it yourself')}</summary>
+      <ol class="lp-steps" style="margin-top:14px">
+        <li>${L('在 YouTube 视频下方的简介里点「...更多」，往下找到「转写文稿」，点「显示转写文稿」。', 'On YouTube, click "...more" in the description under the video, scroll down and click "Show transcript".')}</li>
+        <li>${L('右边会出现带时间的文稿。点第一句的开头，滚到最后，按住 Shift 点最后一句的末尾，再按 Ctrl + C 复制。', 'The transcript with timestamps appears on the right. Click at the start of the first line, scroll to the end, Shift-click the end of the last line, then press Ctrl + C.')}</li>
+        <li>${L('回到这里，在下面的框里按 Ctrl + V 粘贴，会自动分好句子。', 'Come back here and press Ctrl + V in the box below. It is split into sentences automatically.')}</li>
+      </ol>
+      <textarea id="lText" rows="7" placeholder="${L('把转录稿粘贴到这里。带时间（比如 0:08）的文稿，每一句都能播放原声。', 'Paste the transcript here. With timestamps (like 0:08), every sentence can play the original audio.')}"></textarea>
+      <div class="actions"><button class="btn dark" id="lMake">${ic('check', 16, 1.8)}${L('生成句子', 'Make sentences')}</button><span class="hint">${L('没有时间的文稿也能用，只是改成电脑朗读。', 'Transcripts without timestamps work too; the computer reads them aloud instead.')}</span></div>
+    </details>`;
+}
+// 字幕还在准备时，播放器旁边那一块：进度条 + 「可以先播放」
+function waitCardHtml() {
+  return `<div class="lp-wait">
+      <div class="sec-h"><h2>${L('正在准备字幕', 'Getting the subtitles')}</h2><span class="lf-pct" id="lfPct"></span></div>
+      <div class="lf-bar"><i id="lfBar"></i></div>
+      <div class="lf-steps" id="lfSteps"><span data-st="1">${L('打开视频', 'Open video')}</span><span data-st="2">${L('读取文稿', 'Read transcript')}</span><span data-st="3">${L('整理句子', 'Split sentences')}</span></div>
+      <p class="lf-text" id="lfText"></p>
+      <p class="hint lp-wait-tip">${L('不用等：可以先点画面开始播放。字幕一到就自动接上，从正在放的那一句开始一句一句听。', "No need to wait: click the video to start playing. When the subtitles arrive, they pick up from the sentence that's playing.")}</p>
+      <div class="actions" id="lfAct" hidden><button class="btn dark" id="lFetch"></button></div>
+    </div>`;
+}
+// 等字幕时开着的精听页（播放器可能正在放）：字幕到了直接接上，不重画页面、不重新加载播放器
+function upgradeListen() {
+  const v = listenVideo(), it = v && S.listen.v[v.id], card = $('#lCard');
+  if (!it || !card || listenUI.waitingFor !== v.id) { render(); return; }
+  listenUI.waitingFor = null;
+  listenUI.show = false;
+  delete it.pre; delete it.preAt;
+  let t = null;
+  try { if (yt.player && yt.ready) t = yt.player.getCurrentTime(); } catch (e) { t = null; }
+  if (it.timed && t != null && t > 1.5) it.pos = sentAt(it.sents, t);   // 已经放了一会儿：从正在放的那一句接上
+  const m = $('#lManual');
+  if (m) m.remove();
+  $$('[data-need-tx]').forEach(x => { x.hidden = false; });
+  save();
+  updListen();
+  if (ytPlaying()) followPlayer();   // 正在放：放完这一句自动停，和平常一样
 }
 const yt = { loading: null, player: null, ready: false, err: null, timer: null, tok: 0 };
 const YT_ERR = {
@@ -2284,8 +2514,12 @@ function parseTranscript(raw) {
     marks.push({ a: full.length, b: full.length + g.text.length, s: g.t, e });
     full += g.text;
   });
+  // 查某个位置的时间：句子是从前往后算的，位置只会越来越大，所以接着上次的地方往后找（很长的文稿也很快）
+  let mk = 0;
   const timeAt = pos => {
-    const k = marks.find(x => pos <= x.b) || marks[marks.length - 1];
+    while (mk > 0 && pos <= marks[mk - 1].b) mk--;
+    while (mk < marks.length - 1 && pos > marks[mk].b) mk++;
+    const k = marks[mk];
     const f = Math.min(1, Math.max(0, (pos - k.a) / Math.max(1, k.b - k.a)));
     return k.s + (k.e - k.s) * f;
   };
@@ -2351,9 +2585,10 @@ async function setupPlayer(v) {
   destroyPlayer();
   const tok = yt.tok;
   const it = v && S.listen.v[v.id];
-  if (!it) return;
+  // 还没有字幕：只有「先放出播放器、字幕到了再接上」的那种页面才开播放器
+  if (!it && !(v && listenUI.waitingFor === v.id && $('#ytHost'))) return;
   const id = ytIdOf(v);
-  if (!it.timed) { lMsg(L('这份文稿没有时间，没法播放原声。可以用「电脑慢速朗读」，或者打开 YouTube 对照着听。', 'This transcript has no timestamps, so the original audio cannot play. Use "Read slowly", or open YouTube and listen along.')); return; }
+  if (it && !it.timed) { lMsg(L('这份文稿没有时间，没法播放原声。可以用「电脑慢速朗读」，或者打开 YouTube 对照着听。', 'This transcript has no timestamps, so the original audio cannot play. Use "Read slowly", or open YouTube and listen along.')); return; }
   if (!id) { lMsg(L('这个链接不是 YouTube 视频，没法在这里播放原声。可以用「电脑慢速朗读」。', 'This link is not a YouTube video, so the original audio cannot play here. Use "Read slowly" instead.')); return; }
   if (location.protocol === 'file:') { lMsg(ytErr(153) + L('。现在可以先用「电脑慢速朗读」。', '. For now you can use "Read slowly".')); return; }
   lMsg(L('播放器加载中……', 'Loading the player…'));
@@ -2598,17 +2833,64 @@ function updListen() {
       <span class="t" id="lSeekDur"></span>
     </div>` : ''}`;
   paintSeek();
-  const list = $('#lList');
-  if (list) {
-    list.innerHTML = it.sents.map((x, i) => {
-      const h = !!it.hard[i], vis = (i <= far && i !== it.pos) || (i === it.pos && show);   // 听过的句子显示出来，还没听到的先模糊
-      return `<button class="lrow ${i === it.pos ? 'on' : ''}" data-li="${i}"><span class="ln">${i + 1}</span><span class="lt">${x.s != null ? fmtT(x.s) : ''}</span><span class="lx ${vis ? '' : 'blur'}">${esc(x.t)}</span><span class="lm">${h ? ic('bookmark', 13) : ''}</span></button>`;
-    }).join('');
-    const on = list.querySelector('.lrow.on');
-    if (on && (on.offsetTop < list.scrollTop || on.offsetTop > list.scrollTop + list.clientHeight - 50)) list.scrollTop = Math.max(0, on.offsetTop - 120);
-  }
+  paintList();
   const op = $('#lOpen');
   if (op) op.href = watchUrl(v, s.s);
+}
+/* 「全部句子」列表：很长的视频有上千句（最长的一万多句），一次全画出来，每换一句都要卡一下。
+   所以先只画现在这一句前后的一段（前 40 句、后 80 句），往下 / 往上滑到头时再接着画；
+   换句子时只改有变化的几行（原来那一句、现在这一句、刚听过的、难句标记变了的），其他行不动。 */
+const LW_BEFORE = 40, LW_AFTER = 80, LW_STEP = 120;
+function lrowHtml(it, i, far, show) {
+  const x = it.sents[i], h = !!it.hard[i], vis = (i <= far && i !== it.pos) || (i === it.pos && show);   // 听过的句子显示出来，还没听到的先模糊
+  return `<button class="lrow ${i === it.pos ? 'on' : ''}" data-li="${i}"><span class="ln">${i + 1}</span><span class="lt">${x.s != null ? fmtT(x.s) : ''}</span><span class="lx ${vis ? '' : 'blur'}">${esc(x.t)}</span><span class="lm">${h ? ic('bookmark', 13) : ''}</span></button>`;
+}
+function paintList() {
+  const list = $('#lList'), v = listenVideo(), it = v && S.listen.v[v.id];
+  if (!list || !it || !it.sents.length) return;
+  const n = it.sents.length, far = farOf(it), show = listenUI.show, pos = it.pos;
+  let w = listenUI.lw;
+  if (!w || w.el !== list || w.sents !== it.sents || pos < w.a || pos >= w.b || far < w.far) {
+    const a = Math.max(0, pos - LW_BEFORE), b = Math.min(n, pos + LW_AFTER);
+    let h = '';
+    for (let i = a; i < b; i++) h += lrowHtml(it, i, far, show);
+    list.innerHTML = h;
+    w = listenUI.lw = { el: list, sents: it.sents, a, b, pos, far, show, hard: Object.assign({}, it.hard) };
+    list.onscroll = moreRows;
+  } else {
+    const redo = new Set([w.pos, pos]);
+    for (let i = Math.max(w.a, w.far + 1); i <= Math.min(w.b - 1, far); i++) redo.add(i);
+    for (const k of new Set(Object.keys(w.hard).concat(Object.keys(it.hard)))) if (!!w.hard[k] !== !!it.hard[k]) redo.add(+k);
+    for (const i of redo) {
+      if (i < w.a || i >= w.b) continue;
+      const el = list.querySelector(`[data-li="${i}"]`);
+      if (el) el.outerHTML = lrowHtml(it, i, far, show);
+    }
+    Object.assign(w, { pos, far, show, hard: Object.assign({}, it.hard) });
+  }
+  const on = list.querySelector('.lrow.on');
+  if (on && (on.offsetTop < list.scrollTop || on.offsetTop > list.scrollTop + list.clientHeight - 50)) list.scrollTop = Math.max(0, on.offsetTop - 120);
+}
+// 「全部句子」滑到快到底 / 快到顶：接着多画 120 句
+function moreRows() {
+  const w = listenUI.lw, list = w && w.el, v = listenVideo(), it = v && S.listen.v[v.id];
+  if (!list || !list.isConnected || !it || w.sents !== it.sents) return;
+  const n = it.sents.length, far = farOf(it), show = listenUI.show;
+  if (w.b < n && list.scrollTop + list.clientHeight > list.scrollHeight - 300) {
+    const b = Math.min(n, w.b + LW_STEP);
+    let h = '';
+    for (let i = w.b; i < b; i++) h += lrowHtml(it, i, far, show);
+    list.insertAdjacentHTML('beforeend', h);
+    w.b = b;
+  }
+  if (w.a > 0 && list.scrollTop < 300) {
+    const a = Math.max(0, w.a - LW_STEP), before = list.scrollHeight;
+    let h = '';
+    for (let i = a; i < w.a; i++) h += lrowHtml(it, i, far, show);
+    list.insertAdjacentHTML('afterbegin', h);
+    list.scrollTop += list.scrollHeight - before;   // 上面多了几行：正在看的那几行留在原地
+    w.a = a;
+  }
 }
 /* ---------- 点词查中文（有道词典，经过本机小服务器去查） ----------
    字幕显示出来的时候，每个单词都可以点：弹出音标、中文意思、原形；用鼠标划选几个词可以查短语。 */
@@ -2813,9 +3095,15 @@ function listenGo(i, play, seamless) {
   updListen();
   if (play) playSent(i, seamless);
 }
+// 普通的播放 / 暂停（字幕还没到的时候用）
+function togglePlay() {
+  if (!yt.player || !yt.ready || yt.err) return;
+  if (ytPlaying()) ytPause();
+  else { try { yt.player.playVideo(); } catch (e) { /* 忽略 */ } }
+}
 function listenAct(a) {
   const v = listenVideo(), it = v && S.listen.v[v.id];
-  if (!it) return;
+  if (!it) { if (a === 'cont' || a === 'replay') togglePlay(); return; }
   if (a === 'replay') playSent(it.pos);
   else if (a === 'cont') {
     // 这一句还没放过就先放这一句；放过了就接着放下一句
@@ -2903,7 +3191,14 @@ async function checkInbox() {
       // 软件自己在后台取的（预先准备的）：不切换视频、不重画页面；从 YouTube 窗口手动发来的：切换过去
       const bg = !!listenUI.fx[d.v];
       if (res.sents.length < 2 && bg) listenUI.fx[d.v] = { state: 'failed', reason: 'parse', at: Date.now() };
-      if (res.sents.length >= 2) {
+      if (res.sents.length >= 2 && notEnglish(res.sents.map(x => x.t).join(' '))) {
+        // 送来的字幕不是英文（YouTube 认错了语言）：不存，记成「没有英文字幕」
+        listenUI.fx[d.v] = { state: 'failed', reason: 'lang', at: Date.now() };
+        S.noTx[d.v] = 'lang'; changed = true;
+        if (!bg) toast(L('这个视频没有英文字幕（YouTube 把语言认错了），换一个视频吧', 'This video has no English subtitles (YouTube got the language wrong). Try another video'));
+        const cv = listenVideo();
+        if (current === 'listen' && cv && ytIdOf(cv) === d.v && !S.listen.v[cv.id]) render();
+      } else if (res.sents.length >= 2) {
         let v = allVideos().find(x => ytIdOf(x) === d.v);
         if (!v && findVid(d.v)) { v = findVid(d.v); S.videos.push(v); }   // 主页 / 搜索里的视频（鼠标停在上面时预先取的）
         if (!v) {
@@ -2925,7 +3220,9 @@ async function checkInbox() {
         const oldPos = old && old.sents[old.pos] ? old.sents[old.pos].t : null;
         const pos = oldPos ? Math.max(0, res.sents.findIndex(x => x.t === oldPos || x.t.includes(oldPos))) : 0;
         const isCur = listenVideo() && listenVideo().id === v.id;
-        S.listen.v[v.id] = { sents: res.sents, timed: res.timed, auto: res.auto, pos, known: remap(old && old.known), hard: remap(old && old.hard), added: dayKey(), ver: SPLIT_VER };
+        // 预先准备、还没打开过的：记一下（一直不打开的话，过几天会清掉，免得越存越多）
+        const pre = old ? (old.pre ? { pre: 1, preAt: old.preAt } : {}) : (bg && !(isCur && current === 'listen') ? { pre: 1, preAt: Date.now() } : {});
+        S.listen.v[v.id] = Object.assign({ sents: res.sents, timed: res.timed, auto: res.auto, pos, known: remap(old && old.known), hard: remap(old && old.hard), added: dayKey(), ver: SPLIT_VER }, pre);
         delete listenUI.fx[d.v];
         delete S.noTx[d.v];   // 取到了，就不再算「没有字幕」
         changed = true;
@@ -2938,7 +3235,9 @@ async function checkInbox() {
     if (changed) save();
     if (redraw) {
       listenUI.show = false;
-      if (current === 'listen') render();
+      const cv = listenVideo();
+      // 正开着这个视频、播放器已经放出来在等字幕：直接接上（不打断正在放的视频）；不然整页重画
+      if (current === 'listen') { if (cv && listenUI.waitingFor === cv.id && $('#lCard')) upgradeListen(); else render(); }
       toast(L(`收到文稿：${got.v.title.slice(0, 40)}（${got.n} 句），可以开始精听了`, `Transcript received: ${got.v.title.slice(0, 40)} (${got.n} sentences). Ready to listen`));
     } else if (changed) paintFetch();
   } catch (e) { /* 小服务器没开就算了 */ }
@@ -3062,6 +3361,7 @@ window.addEventListener('focus', () => { if (dayKey() !== renderedDay && !rec) r
     listenUI.rate = S.settings.listenRate || 1;
     setTimeout(() => toast('学习记录已经搬到新版，精听可以播放原声了'), 400);
   }
+  await txInit();   // 先读回字幕（放在 IndexedDB 里），再显示界面
   renderNav();
   render();
   loadUserPhotos().then(() => { if (userPhotos.length) render(); });
@@ -3080,6 +3380,7 @@ window.addEventListener('focus', () => { if (dayKey() !== renderedDay && !rec) r
   homeLoad().then(() => {
     if (onMineTab()) render();
     if (homeUI.data && homeUI.data.signedIn && Date.now() - (homeUI.data.at || 0) > 15 * 60000) homeRefresh(false);
+    else setTimeout(prefetchTop, 1500);
   });
   setTimeout(() => { if (location.protocol !== 'file:') loadYTApi().catch(() => {}); }, 1500);
   // 「我的 YouTube 主页」往下滑快到底时，自动加载更多（页面在 #main 里滚动）

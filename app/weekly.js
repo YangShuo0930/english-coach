@@ -6,6 +6,7 @@ const ACCENTS = {
   uk: '英国 · 英式口音',
   us: '美国 · 美式口音',
   au: '澳大利亚 · 澳式口音',
+  ca: '加拿大 · 加拿大口音',
   sg: '新加坡口音',
   my: '马来西亚口音',
   in: '印度口音',
@@ -23,11 +24,11 @@ const CATEGORIES = [
 ];
 
 const VIDEOS = [
-  { id: 'LM-w0KHG45w', cat: 'chips', accent: ['us', 'unk'], title: 'Nvidia Blackwell Chips Turn Up at China Site Tied to Alice Huang', url: 'https://www.youtube.com/watch?v=LM-w0KHG45w', meta: 'Bloomberg Television · 3 分 41 秒 · 11 月 28 日发布', why: '英伟达最先进的 Blackwell 芯片出现在上海一个数据中心里，出口管制到底管不管用？不到 4 分钟，和东南亚数据中心被收紧的新闻直接相关，推荐今天先听。有人工英文字幕。', voices: '彭博《Surveillance》主持人 Tom Keene 和 Paul Sweeney（美式口音），采访彭博新闻市场策略师 Olivia Levieux（口音背景查不到，先不标）。' },
-  { id: 'bpeDocK8V9Y', cat: 'twocities', accent: ['my'], title: 'On JS-SEZ special pass, US AI chip curbs: Msia Economy Minister Akmal Nasir', url: 'https://www.youtube.com/watch?v=bpeDocK8V9Y', meta: 'The Business Times · 2 分 32 秒 · 11 月 27 日发布', why: '马来西亚经济部长谈新柔经济特区：投资落地了多少、规划蓝图为什么推迟，以及美国芯片管制对马来西亚的影响。很短，适合反复听。只有自动字幕。', voices: '马来西亚经济部长 Akmal Nasir 接受新加坡《商业时报》采访，主要是他在说话。' },
-  { id: 'b2tEOPUhTtQ', cat: 'giants', accent: ['unk', 'us'], title: "America's AI boom — From gold rush to political nightmare | DW News", url: 'https://www.youtube.com/watch?v=b2tEOPUhTtQ', meta: 'DW News · 8 分 31 秒 · 11 月 29 日发布', why: '德州一个小城的居民反对数据中心，从市议会辩论讲到选举和监管。很贴近你的城市规划视角：社区、选址、税收优惠，谁来拍板。只有自动字幕。', voices: '德国之声的旁白记者（简介没写名字，口音先不标），以及德州 Red Oak 的牧场主 Jazmin Villegas 等当地居民和官员（美式口音）。' },
-  { id: 'W3SW67r-qgk', cat: 'money', accent: ['us'], title: 'How AI Data Centers Are Causing A Shortage Of Construction Workers And Raising Prices', url: 'https://www.youtube.com/watch?v=W3SW67r-qgk', meta: 'CNBC · 14 分 22 秒 · 11 月 28 日发布', why: '科技公司抢着建数据中心，电工、水管工不够用，工资和建造成本一起涨。以德州 Abilene 为例，讲清楚建一座数据中心的钱花在哪里。比较长，可以分两次听。有人工英文字幕。', voices: 'CNBC 的美国记者旁白，加上建筑行业协会、承包商和当地工人的采访，都是美式口音。' },
-  { id: 'Q0Cgk4kKDfQ', cat: 'smalltalk', accent: ['uk'], title: 'Is Gen Z getting less intelligent? ⏲️ 6 Minute English', url: 'https://www.youtube.com/watch?v=Q0Cgk4kKDfQ', meta: 'BBC Learning English · 6 分 27 秒 · 11 月 26 日发布', why: '两位主持人聊 Z 世代考试成绩下滑，是不是和平板电脑取代课本有关，顺便教几个新词。轻松好懂，可以当闲聊话题。BBC 学英语最近两天没有新的常规节目，这是最新一期。网站有免费文字稿和练习。', voices: 'BBC 学英语的两位主持人 Georgie 和 Phil，英式口音。' }
+  { id: 'flYQ6Ip5YvA', cat: 'power', accent: ['au'], title: 'Household bills could skyrocket if data centre power demands outpace energy supply | ABC NEWS', url: 'https://www.youtube.com/watch?v=flYQ6Ip5YvA', meta: 'ABC News (Australia) · 5 分 10 秒 · 12 月 3 日发布', why: '牛津经济研究院的新测算：如果数据中心用电增长快过新电源上线，澳大利亚家庭电费每年可能多出几百澳元。5 分钟左右，正好对上数据中心和电网、电价的话题，推荐今天先听。只有自动字幕。', voices: '澳大利亚广播公司 ABC 的新闻主播和记者，澳式口音（简介没写具体名字，按频道标）。' },
+  { id: 'sxxxTJGAot4', cat: 'giants', accent: ['us'], title: 'Future of proposed data center in Southfield in question', url: 'https://www.youtube.com/watch?v=sxxxTJGAot4', meta: 'CBS Detroit · 2 分 21 秒 · 12 月 2 日发布', why: '密歇根州 Southfield 市长说开发商迟迟没交规划方案，这个数据中心项目可能落空。很短，能学到市政府审批、提交方案这类规划用语。有人工英文字幕。', voices: '底特律 CBS 电视台的主播和记者，美式口音（简介没写名字，按频道标）。' },
+  { id: '_NMDP_c0ZfQ', cat: 'money', accent: ['au'], title: 'Data centre buildout preventing Australia sliding into recession: Ian Verrender | ABC NEWS', url: 'https://www.youtube.com/watch?v=_NMDP_c0ZfQ', meta: 'ABC News (Australia) · 3 分 21 秒 · 12 月 3 日发布', why: '澳大利亚最新 GDP 增长疲软，首席财经记者认为数据中心建设几乎是唯一撑住经济、避免衰退的力量。能听到投资怎样拉动 GDP 的说法。只有自动字幕。', voices: 'ABC 主播和首席财经记者 Ian Verrender，澳式口音。' },
+  { id: 'jEe06Cmro7I', cat: 'chips', accent: ['us', 'uk'], title: 'Huang Says Nvidia Chips Diverted to China, Reversing Denials', url: 'https://www.youtube.com/watch?v=jEe06Cmro7I', meta: 'Bloomberg Podcasts · 6 分 5 秒 · 12 月 3 日发布', why: '黄仁勋在美国众议院闭门作证时承认英伟达芯片流入了中国，但没说是否违反出口管制。适合学 export controls、diverted、testimony 等芯片地缘政治的词。有人工英文字幕。', voices: '彭博电台的美国主持人（美式口音），连线彭博科技记者 Ed Ludlow（英国人，英式口音）。' },
+  { id: 'Y8AsgoNhAv8', cat: 'smalltalk', accent: ['uk'], title: "Election victory for Spain's Conservatives | Learning English from the News", url: 'https://www.youtube.com/watch?v=Y8AsgoNhAv8', meta: 'BBC Learning English · 8 分 13 秒 · 12 月 2 日发布', why: '两位主持人用西班牙大选的新闻，讲解新闻标题里的几个常用词，比如联合政府 coalition。语速慢、解释清楚，网站有免费练习单。有人工英文字幕。', voices: 'BBC 学英语的两位主持人 Georgie 和 Becca，英式口音。' }
 ];
 
 const DAYS = [];

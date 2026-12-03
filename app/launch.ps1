@@ -105,15 +105,25 @@ function Open-YouTube([string]$url) {
   Start-Process -FilePath $Edge -ArgumentList $a
 }
 
-function Stop-Fetch {
-  Get-CimInstance Win32_Process -Filter "Name='msedge.exe'" -ErrorAction SilentlyContinue |
-    Where-Object { $_.CommandLine -and $_.CommandLine -like "*$FetchProfileDir*" } |
-    ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+function Stop-Fetch([switch]$All) {
+  # 关掉正在取文稿的那个没有窗口的浏览器和它的小助手（交给后台去关，小服务器不用等）。
+  # All：软件退出时，把这个资料夹开头的浏览器全部找出来关掉（要一两秒）
+  $j = $script:fetchJob
+  if ($j) {
+    try { if ($j.proc -and -not $j.proc.HasExited) { Stop-Process -Id $j.proc.Id -Force -ErrorAction SilentlyContinue } } catch { }
+    try { if ($j.edge -and -not $j.edge.HasExited) { Start-Process -FilePath 'taskkill.exe' -ArgumentList '/F', '/T', '/PID', $j.edge.Id -WindowStyle Hidden } } catch { }
+  }
+  if ($All) {
+    Get-CimInstance Win32_Process -Filter "Name='msedge.exe'" -ErrorAction SilentlyContinue |
+      Where-Object { $_.CommandLine -and $_.CommandLine -like "*$FetchProfileDir*" } |
+      ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+  }
   $script:fetchJob = $null
 }
 
-function Start-Fetch([string]$v) {
-  # 后台取文稿：开一个没有窗口的浏览器（带文稿助手）打开这个视频，文稿送到收件箱后就关掉。
+function Start-Fetch([string]$v, [bool]$front) {
+  # 后台取文稿：开一个没有窗口的浏览器（about:blank），再开一个小助手 fetchtx.ps1 通过本机调试连接控制它：
+  # 不加载视频画面、图片和广告，打开这个视频，读出文稿交给收件箱（读不到就告诉原因），然后关掉浏览器。
   # 每次都用一个全新的临时资料夹（上一次强制关掉的浏览器留下的资料夹可能会卡住），旧的顺手删掉。
   if (-not $Edge) { return }
   if ($script:fetchJob) { Stop-Fetch }
@@ -123,44 +133,66 @@ function Start-Fetch([string]$v) {
   $old = @(Get-ChildItem -LiteralPath $parent -Directory -Filter "$leaf*" -ErrorAction SilentlyContinue)
   if ($old.Count) { Start-Process -FilePath $env:ComSpec -ArgumentList ('/c ' + (($old | ForEach-Object { 'rd /s /q "' + $_.FullName + '"' }) -join ' & ')) -WindowStyle Hidden }
   $dir = $FetchProfileDir + '-' + (Get-Date -Format 'HHmmssfff')
-  $ext = Join-Path $Root 'extension'
-  # 用英文界面打开 YouTube（--lang 和 hl=en）：文稿面板会跟着界面语言给英文文稿，有人工英文字幕的就是人工字幕，
-  # 不会因为电脑是中文就先给中文翻译
-  $a = @('--headless=new', "--user-data-dir=`"$dir`"", "--load-extension=`"$ext`"", '--no-first-run', '--no-default-browser-check',
-    '--lang=en-US', '--mute-audio', '--window-size=1280,900', "`"https://www.youtube.com/watch?v=$v&hl=en#ecfetch`"")
-  Start-Process -FilePath $Edge -ArgumentList $a -WindowStyle Hidden
-  $script:fetchJob = @{ v = $v; started = Get-Date; doneAt = $null }
-  Write-Log "fetch started $v"
+  # 用英文界面（--lang 和 hl=en）：文稿面板会跟着界面语言给英文文稿，有人工英文字幕的就是人工字幕，
+  # 不会因为电脑是中文就先给中文翻译。浏览器和小助手同时启动，谁也不用等谁
+  $a = @('--headless=new', "--user-data-dir=`"$dir`"", '--remote-debugging-port=0', '--no-first-run', '--no-default-browser-check',
+    '--disable-extensions', '--lang=en-US', '--mute-audio', '--window-size=1280,900', 'about:blank')
+  $edgeP = $null; $child = $null
+  try { $edgeP = Start-Process -FilePath $Edge -ArgumentList $a -WindowStyle Hidden -PassThru } catch { }
+  $ft = Join-Path $Root 'fetchtx.ps1'
+  $pa = "-NoProfile -ExecutionPolicy Bypass -File `"$ft`" -ProfileDir `"$dir`" -V $v -Port $Port -LogFile `"$LogFile`""
+  try { $child = Start-Process -FilePath 'powershell.exe' -ArgumentList $pa -WindowStyle Hidden -PassThru } catch { }
+  $script:fetchJob = @{ v = $v; started = Get-Date; doneAt = $null; front = $front; edge = $edgeP; proc = $child }
+  Write-Log ("fetch started $v" + $(if ($front) { ' (front)' } else { '' }))
 }
 
 function Add-Fetch([string]$v, [bool]$front, [bool]$force) {
   # 排队取文稿：正在取或已经在排队的不重复加；空闲就马上开始。
-  # front：正在看的视频，排到最前面；force：点了「重新获取」，正在取的这个也重新来
+  # front：你正在等着看的视频——正在取的是别的视频（预先准备的、或者你刚才点开又退出的那个），先让开（放回队尾），马上取这个；
+  # force：点了「重新获取」，正在取的这个也重新来
   $script:fetchFailed.Remove($v)
-  if ($script:fetchJob -and $script:fetchJob.v -eq $v) {
-    if ($force) { Start-Fetch $v }
+  $j = $script:fetchJob
+  if ($j -and $j.v -eq $v) {
+    if ($force) { Start-Fetch $v $true } elseif ($front) { $j.front = $true }
+    return
+  }
+  if ($front -and $j -and -not $j.doneAt) {
+    $bg = $j.v
+    [void]$script:fetchQueue.Remove($v)
+    Start-Fetch $v $true
+    if (-not $script:fetchQueue.Contains($bg)) { $script:fetchQueue.Add($bg) }
+    Write-Log "fetch paused $bg for $v"
     return
   }
   if ($script:fetchQueue.Contains($v)) {
     if ($front) { [void]$script:fetchQueue.Remove($v); $script:fetchQueue.Insert(0, $v) }
     return
   }
-  if (-not $script:fetchJob) { Start-Fetch $v; return }
+  if (-not $j) { Start-Fetch $v $front; return }
   if ($front) { $script:fetchQueue.Insert(0, $v) } else { $script:fetchQueue.Add($v) }
   Write-Log "fetch queued $v"
 }
 
 function Step-Fetch {
-  # 当前这个送到 1 秒后、或者 60 秒还没取到，就关掉那个没有窗口的浏览器，再开始排队里的下一个
+  # 当前这个送到了 / 说了取不到、小助手意外退出、或者 50 秒还没取到：关掉那个没有窗口的浏览器，开始排队里的下一个
   $j = $script:fetchJob
-  if ($j -and (($j.doneAt -and ((Get-Date) - $j.doneAt).TotalSeconds -gt 1) -or ((Get-Date) - $j.started).TotalSeconds -gt 60)) {
-    if (-not $j.doneAt) { Write-Log ('fetch timed out ' + $j.v); $script:fetchFailed[$j.v] = 'timeout' }
-    Stop-Fetch
+  if ($j) {
+    $exited = $false
+    try { $exited = [bool]($j.proc -and $j.proc.HasExited) } catch { }
+    $late = ((Get-Date) - $j.started).TotalSeconds -gt 50
+    if ($j.doneAt -or $exited -or $late -or -not $j.proc) {
+      if (-not $j.doneAt) {
+        $why = $(if ($late) { 'timeout' } else { 'error' })
+        Write-Log ("fetch $why " + $j.v)
+        $script:fetchFailed[$j.v] = $why
+      }
+      Stop-Fetch
+    }
   }
   if (-not $script:fetchJob -and $script:fetchQueue.Count -gt 0) {
     $next = $script:fetchQueue[0]
     $script:fetchQueue.RemoveAt(0)
-    Start-Fetch $next
+    Start-Fetch $next $false
   }
 }
 
@@ -170,7 +202,7 @@ function Get-YtProcs {
     Where-Object { $_.CommandLine -and $_.CommandLine -like "*$YtProfileDir*" -and $_.CommandLine -notlike '*--headless*' -and $_.CommandLine -notlike '*--type=*' })
 }
 
-function Start-Home([bool]$more, [string]$chip64, [string]$q64, [string]$lang) {
+function Start-Home([bool]$more, [string]$chip64, [string]$q64, [string]$lang, [int]$ci = -1, [int]$ct = 0) {
   # chip64 / q64：分类名或搜索词（软件那边已经转成 base64），有的话结果写进 $FeedFile
   # 后台读「我的 YouTube 主页」：另开一个 PowerShell 运行 homeread.ps1（它用看 YouTube 的资料夹开一个没有窗口的浏览器，
   # 读完首页的视频列表写进 $HomeFile，再正常关掉浏览器）。这样读的时候小服务器不会卡住。
@@ -182,7 +214,7 @@ function Start-Home([bool]$more, [string]$chip64, [string]$q64, [string]$lang) {
   $out = $(if ($chip64 -or $q64) { $FeedFile } else { $HomeFile })
   $a = "-NoProfile -ExecutionPolicy Bypass -File `"$hr`" -Edge `"$Edge`" -ProfileDir `"$YtProfileDir`" -Out `"$out`" -LogFile `"$LogFile`""
   if ($more) { $a += ' -More' }   # 「加载更多」：在之前的列表后面接着加新视频
-  if ($chip64) { $a += " -Chip64 $chip64" }
+  if ($chip64) { $a += " -Chip64 $chip64"; if ($ci -ge 0 -and $ct -gt 0) { $a += " -ChipIdx $ci -ChipTotal $ct" } }
   if ($q64) { $a += " -Query64 $q64" }
   $a += ' -Keep'   # 读完不关浏览器，下次直接用（10 分钟没用就关掉，见 Step-Home）
   if ($lang -eq 'en') { $a += ' -Lang en' }   # 软件是英文界面：YouTube 也用英文读
@@ -264,7 +296,7 @@ while ($listener.IsListening) {
       $lastCheck = Get-Date
       if (((Get-Date) - $started).TotalSeconds -gt 60 -and -not (Test-AppOpen)) {
         Write-Log 'app closed, server exits'
-        Stop-Fetch
+        Stop-Fetch -All
         if ($script:homeJob -or $script:homeKept) { Stop-Home }
         $listener.Stop(); $listener.Close(); exit
       }
@@ -285,13 +317,22 @@ while ($listener.IsListening) {
         # 只接收英语教练自己页面发来的（带 X-EC 头；别的网站跨域发不了这个头）
         if ($req.Headers['X-EC'] -ne '1' -or $req.ContentLength64 -gt 8MB) { Send-Reply $ctx 403 $null $null; continue }
         $sr = [System.IO.StreamReader]::new($req.InputStream, $utf8); $body = $sr.ReadToEnd(); $sr.Close()
-        $o = $null
-        try { $o = $body | ConvertFrom-Json } catch { }
-        if (-not $o -or -not ($o.v -match '^[\w-]{11}$') -or -not $o.text) { Send-Reply $ctx 400 $null $null; continue }
+        # 后台小助手送来的（{"ok":true,"v":"…",…}）开头就能看出是哪个视频，不用把很长的文稿整个解析一遍
+        $vid = $null
+        if ($body -match '^\{"ok":true,"v":"([\w-]{11})","title":' -and $body.Contains('"text":"')) { $vid = $Matches[1] }
+        else {
+          $o = $null
+          try { $o = $body | ConvertFrom-Json } catch { }
+          if ($o -and ($o.v -match '^[\w-]{11}$') -and $o.text) { $vid = $o.v }
+        }
+        if (-not $vid) { Send-Reply $ctx 400 $null $null; continue }
         New-Item -ItemType Directory -Force -Path $InboxDir | Out-Null
-        [System.IO.File]::WriteAllText((Join-Path $InboxDir ($o.v + '.json')), $body, [System.Text.UTF8Encoding]::new($false))
-        Write-Log ('inbox received ' + $o.v)
-        if ($script:fetchJob -and $script:fetchJob.v -eq $o.v) { $script:fetchJob.doneAt = Get-Date }
+        # 先写到临时文件再改名：软件来取的时候不会读到写了一半的文稿
+        $dest = Join-Path $InboxDir ($vid + '.json')
+        [System.IO.File]::WriteAllText($dest + '.tmp', $body, [System.Text.UTF8Encoding]::new($false))
+        Move-Item -LiteralPath ($dest + '.tmp') -Destination $dest -Force
+        Write-Log ('inbox received ' + $vid)
+        if ($script:fetchJob -and $script:fetchJob.v -eq $vid) { $script:fetchJob.doneAt = Get-Date }
         Send-Reply $ctx 200 ($utf8.GetBytes('ok')) 'text/plain; charset=utf-8'
       }
       else {
@@ -313,6 +354,16 @@ while ($listener.IsListening) {
       $v = [string]$req.QueryString['v']
       if ($req.HttpMethod -eq 'POST' -and $req.Headers['X-EC'] -eq '1' -and $v -match '^[\w-]{11}$') {
         Add-Fetch $v ($req.QueryString['front'] -eq '1') ($req.QueryString['force'] -eq '1')
+        Send-Reply $ctx 204 $null $null
+      }
+      else { Send-Reply $ctx 403 $null $null }
+      continue
+    }
+    if ($path -eq '/__fetch/cancel') {
+      # 软件换了列表：还在排队、预先准备的视频不用取了（正在取的那个让它取完）
+      $v = [string]$req.QueryString['v']
+      if ($req.HttpMethod -eq 'POST' -and $req.Headers['X-EC'] -eq '1' -and $v -match '^[\w-]{11}$') {
+        if ($script:fetchQueue.Remove($v)) { Write-Log "fetch cancelled $v" }
         Send-Reply $ctx 204 $null $null
       }
       else { Send-Reply $ctx 403 $null $null }
@@ -359,7 +410,9 @@ while ($listener.IsListening) {
         $c64 = [string]$req.QueryString['chip64']; $s64 = [string]$req.QueryString['q64']
         if ($c64 -notmatch '^[A-Za-z0-9+/=]{0,200}$') { $c64 = '' }
         if ($s64 -notmatch '^[A-Za-z0-9+/=]{0,400}$') { $s64 = '' }
-        $r = Start-Home ($req.QueryString['more'] -eq '1') $c64 $s64 $(if ($req.QueryString['lang'] -eq 'en') { 'en' } else { '' })
+        $ci = -1; $ct = 0
+        if ([string]$req.QueryString['ci'] -match '^\d{1,3}$' -and [string]$req.QueryString['ct'] -match '^\d{1,3}$') { $ci = [int]$req.QueryString['ci']; $ct = [int]$req.QueryString['ct'] }
+        $r = Start-Home ($req.QueryString['more'] -eq '1') $c64 $s64 $(if ($req.QueryString['lang'] -eq 'en') { 'en' } else { '' }) $ci $ct
         Send-Reply $ctx 200 ($utf8.GetBytes('{"result":"' + $r + '"}')) 'application/json; charset=utf-8'
       }
       else { Send-Reply $ctx 403 $null $null }

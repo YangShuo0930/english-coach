@@ -17,6 +17,7 @@ Each sentence plays and then stops, subtitles stay hidden until you want them, a
 ## Features
 
 - **Sentence-by-sentence listening** — the video stops after every sentence. Replay (↑), slow down to 0.75× / 0.5×, show or hide subtitles (↓), go to the previous / next sentence (← →), or drag the progress bar to jump to any sentence.
+- **No waiting** — the player is ready as soon as you open a video. Subtitles usually arrive within a few seconds and pick up from the sentence that's playing. The first videos in each list get their subtitles prepared in advance.
 - **Listen first** — subtitles start hidden, and sentences you haven't reached yet are blurred in the transcript.
 - **Click a word for its meaning** — phonetics, Chinese meanings, and a read-aloud button. Select a few words to look up a phrase.
 - **Saved expressions** — save words and phrases together with where they appeared: the video, the time, the original sentence with its context, English learner definitions and example sentences.
@@ -58,8 +59,8 @@ For people who want to read or change the code:
 
 - `app/launch.ps1` starts a small local web server on `127.0.0.1:47615` (PowerShell `HttpListener`) and opens the app in an Edge app window. The interface is plain HTML / CSS / JavaScript (`app/index.html`, `app/app.js`, `app/style.css`).
 - Videos play through YouTube's embedded IFrame player.
-- When you open a video, its transcript is read in a hidden Edge window by a small helper extension (`app/extension/`) and sent back to the local server.
-- Your YouTube home feed, categories and search are read in a hidden Edge window through the DevTools protocol (`app/homeread.ps1`, `app/homeread.js`).
+- When you open a video, its transcript is read in a hidden Edge window through the DevTools protocol (`app/fetchtx.ps1`, `app/fetchtx.js`) and sent back to the local server. That window skips video, images and ads, so it loads quickly. (The small extension in `app/extension/` is only loaded in the app's own YouTube window.)
+- Your YouTube home feed, categories and search are read in a hidden Edge window through the DevTools protocol (`app/homeread.ps1`, `app/homeread.js`). The first dozen videos show up right away and the rest are added as they load.
 - Word lookups go through the local server to Youdao's web dictionary.
 - Fonts (Inter, Manrope, Newsreader) load from Google Fonts.
 - The app window opens a DevTools port bound to `127.0.0.1` only, used to hide YouTube's own player buttons so they don't cover the video. Any program on the same computer could connect to it while the app is open.
@@ -98,6 +99,7 @@ Everything stays on your computer. Study records, saved items and your optional 
 ### 主要功能
 
 - **逐句精听**：一句读完自动停；↑ 再听一遍，↓ 显示 / 隐藏字幕，← → 上一句 / 下一句，可以放慢到 0.75× / 0.5×，也可以拖进度条跳到任意一句。
+- **不用等**：点开视频就能先播放；字幕通常几秒内就到，自动从正在放的那一句接上。列表里最前面的视频会提前准备好字幕。
 - **点词查中文**：音标、中文意思、朗读；用鼠标划选几个词可以查短语。
 - **收藏表达**：连同出处一起收藏，包括哪个视频、第几秒、原句和上下文、英文解释和例句。也可以收藏视频。
 - **我的 YouTube**：在软件里浏览自己的 YouTube 首页、分类和搜索结果（可选登录）。

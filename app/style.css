@@ -809,3 +809,10 @@ tr.now td:first-child { box-shadow: inset 2px 0 0 var(--dark); }
 .sv-top { margin: 0 0 18px; }
 .seg-b .sv-c { margin-left: 2px; font-size: 11.5px; font-variant-numeric: tabular-nums; opacity: .65; }
 .yb-n[hidden] { display: none; }
+
+/* 精听页：字幕还在准备时，播放器旁边的进度（可以先播放） */
+.lp-wait .sec-h { margin-bottom: 14px; }
+.lp-wait .lf-text { margin-top: 14px; }
+.lp-wait-tip { margin: 10px 0 0; line-height: 1.7; }
+.lp-wait .actions { margin-top: 14px; }
+.lp-list-wait { margin: 0; padding: 22px 8px; }
