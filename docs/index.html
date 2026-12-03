@@ -141,7 +141,7 @@
   .shot figcaption b { color: var(--ink); font-weight: 600; margin-right: 8px; }
 
   .install { display: grid; grid-template-columns: 1.25fr 1fr; gap: 14px; align-items: stretch; }
-  .steps { list-style: none; margin: 0; padding: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 18px; }
+  .steps { list-style: none; margin: 0; padding: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 18px; align-self: start; }
   .steps li { display: grid; grid-template-columns: 44px 1fr; gap: 6px; padding: 24px 26px; border-top: 1px solid var(--line); }
   .steps li:first-child { border-top: 0; }
   .steps .n { font-size: 15px; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; padding-top: 1px; }
@@ -153,6 +153,8 @@
   .note h3 { margin: 0 0 6px; font-size: 16px; font-weight: 600; }
   .note p { margin: 0; color: var(--muted); font-size: 15px; line-height: 1.7; }
   .note .btn { margin-top: 18px; height: 44px; font-size: 14px; }
+  .note p a { color: var(--ink-2); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--line); }
+  .note p a:hover { text-decoration-color: currentColor; }
 
   footer { margin-top: 120px; border-top: 1px solid var(--line); }
   footer .wrap { padding-top: 34px; padding-bottom: 56px; display: grid; grid-template-columns: 1fr auto; gap: 24px 48px; }
@@ -196,7 +198,7 @@
 
 <main id="top">
   <section class="hero">
-    <p class="eyebrow"><span class="l-zh" lang="zh-CN">免费 · 开源 · Windows 桌面软件</span><span class="l-en" lang="en">Free · Open source · Windows desktop app</span></p>
+    <p class="eyebrow"><span class="l-zh" lang="zh-CN">免费 · 开源 · Windows 桌面软件，另有 Mac 测试版</span><span class="l-en" lang="en">Free · Open source · Windows desktop app, plus a Mac test version</span></p>
     <h1><span class="l-zh" lang="zh-CN">一句一句，<br>听懂英语。</span><span class="l-en" lang="en">Understand English,<br>one sentence at a time.</span></h1>
     <p class="lead">
       <span class="l-zh" lang="zh-CN">用 YouTube 上的英文视频练听力：每读完一句自动停下，字幕先藏起来，点单词就能看中文意思，有用的表达连同原句一起收藏。</span>
@@ -207,12 +209,16 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M5 19h14"/></svg>
         <span class="l-zh" lang="zh-CN">下载 Windows 版</span><span class="l-en" lang="en">Download for Windows</span>
       </a>
+      <a class="btn ghost" href="https://github.com/YangShuo0930/english-coach/releases/download/v1.1.0/english-coach-mac-v1.1.0-beta.zip">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M5 19h14"/></svg>
+        <span class="l-zh" lang="zh-CN">下载 Mac 测试版</span><span class="l-en" lang="en">Download for Mac (beta)</span>
+      </a>
       <a class="btn ghost" href="https://github.com/YangShuo0930/english-coach">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 8-4 4 4 4"/><path d="m15 8 4 4-4 4"/></svg>
         <span class="l-zh" lang="zh-CN">查看源代码</span><span class="l-en" lang="en">View the source</span>
       </a>
     </div>
-    <p class="meta"><span class="l-zh" lang="zh-CN">版本 1.1.0 · 约 200 KB · Windows 10 / 11</span><span class="l-en" lang="en">Version 1.1.0 · about 200 KB · Windows 10 / 11</span></p>
+    <p class="meta"><span class="l-zh" lang="zh-CN">版本 1.1.0 · Windows 10 / 11 · Mac 测试版需要 macOS 11 以上，还没在真正的 Mac 上测试过</span><span class="l-en" lang="en">Version 1.1.0 · Windows 10 / 11 · Mac test version: macOS 11 or later, not yet tested on a real Mac</span></p>
   </section>
 
   <div class="wrap video-block">
@@ -307,7 +313,7 @@
       <div class="notes">
         <div class="note">
           <h3><span class="l-zh" lang="zh-CN">需要什么</span><span class="l-en" lang="en">Requirements</span></h3>
-          <p><span class="l-zh" lang="zh-CN">Windows 10 或 11、Microsoft Edge（系统自带），并且能访问 YouTube。</span><span class="l-en" lang="en">Windows 10 or 11, Microsoft Edge (built in), and access to YouTube.</span></p>
+          <p><span class="l-zh" lang="zh-CN">Windows 10 或 11、Microsoft Edge（系统自带），并且能访问 YouTube。Mac 测试版需要 macOS 11 以上、Google Chrome 和 Python 3（没有的话，安装时会提示安装）。</span><span class="l-en" lang="en">Windows 10 or 11, Microsoft Edge (built in), and access to YouTube. The Mac test version needs macOS 11 or later, Google Chrome and Python 3 (the installer offers to install it if it's missing).</span></p>
         </div>
         <div class="note">
           <h3><span class="l-zh" lang="zh-CN">隐私</span><span class="l-en" lang="en">Privacy</span></h3>
@@ -315,6 +321,14 @@
           <a class="btn primary" href="https://github.com/YangShuo0930/english-coach/releases/download/v1.1.0/english-coach-v1.1.0.zip">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M5 19h14"/></svg>
             <span class="l-zh" lang="zh-CN">下载 Windows 版</span><span class="l-en" lang="en">Download for Windows</span>
+          </a>
+        </div>
+        <div class="note">
+          <h3><span class="l-zh" lang="zh-CN">Mac 测试版</span><span class="l-en" lang="en">Mac test version</span></h3>
+          <p><span class="l-zh" lang="zh-CN">解压后双击「安装 Install.command」。如果提示「无法验证开发者」，到「系统设置」→「隐私与安全性」点「仍要打开」。还没在真正的 Mac 上测试过，遇到问题欢迎<a href="https://github.com/YangShuo0930/english-coach/issues">反馈</a>。</span><span class="l-en" lang="en">Unzip it and double-click Install.command. If macOS can't verify the developer, open System Settings → Privacy &amp; Security and click Open Anyway. It hasn't been tested on a real Mac yet, so <a href="https://github.com/YangShuo0930/english-coach/issues">feedback</a> is welcome.</span></p>
+          <a class="btn ghost" href="https://github.com/YangShuo0930/english-coach/releases/download/v1.1.0/english-coach-mac-v1.1.0-beta.zip">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M5 19h14"/></svg>
+            <span class="l-zh" lang="zh-CN">下载 Mac 测试版</span><span class="l-en" lang="en">Download for Mac (beta)</span>
           </a>
         </div>
       </div>
