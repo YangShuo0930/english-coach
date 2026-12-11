@@ -6,6 +6,8 @@ Each sentence plays and then stops, subtitles stay hidden until you want them, a
 
 **Website: [yangshuo0930.github.io/english-coach](https://yangshuo0930.github.io/english-coach/)**, with a 48-second video tour (AI Chinese voice-over made with the open-source [Qwen3-TTS](https://github.com/QwenLM/Qwen3-TTS), bilingual captions).
 
+**[Try the browser listening demo](https://yangshuo0930.github.io/english-coach/practice/)**. Practise two short job interview and workplace lessons with replay, slower playback and word-by-word checks. [浏览器听写练习](https://yangshuo0930.github.io/english-coach/practice/)
+
 ![A silent preview: pick a video, listen sentence by sentence, look up a word, save it, and see it in Saved and Study time](docs/demo.webp)
 
 *Silent preview. Watch the tour with sound on the [website](https://yangshuo0930.github.io/english-coach/), or [download the MP4](docs/demo.mp4?raw=true) (about 3.6 MB).*

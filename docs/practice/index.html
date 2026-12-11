@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="A free listening and dictation demo from English Coach. Practise job interviews and workplace English one line at a time.">
+  <title>听一句，写一句 · English Coach</title>
+  <link rel="stylesheet" href="practice.css?v=1">
+  <script defer src="lessons.js?v=1"></script>
+  <script defer src="listen-score.js?v=1"></script>
+  <script defer src="practice.js?v=1"></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="shell bar">
+      <a class="brand" href="../"><span class="brand-icon" aria-hidden="true">E</span> English Coach</a>
+      <button type="button" id="language" class="language" aria-label="Switch to English">English</button>
+    </div>
+  </header>
+  <main class="shell">
+    <header class="intro">
+      <h1 data-t="title">听一句，写一句</h1>
+      <p data-t="intro">从面试和职场对话开始。先听，再写下你听到的英文。</p>
+    </header>
+    <div class="layout">
+      <section id="exercise" aria-labelledby="exercise-title" class="exercise">
+        <div class="player">
+          <div class="player-head">
+            <div>
+              <span id="line-count" class="line-count"></span>
+              <h2 id="exercise-title"></h2>
+            </div>
+            <label class="speed"><span data-t="speed">播放速度</span>
+              <select id="speed"><option value="1">1×</option><option value="0.85">0.85×</option><option value="0.7">0.7×</option></select>
+            </label>
+          </div>
+          <div class="player-controls">
+            <button type="button" id="play" class="play"><span class="play-icon" aria-hidden="true">▶</span><span id="play-label">播放</span></button>
+            <button type="button" id="replay" class="replay" data-t="replay">从头重听</button>
+            <span id="audio-time" class="audio-time">0:00</span>
+          </div>
+          <progress id="audio-progress" value="0" max="1" aria-label="Audio playback"></progress>
+          <p id="audio-status" class="audio-status" role="status"></p>
+          <audio id="audio" preload="metadata"></audio>
+        </div>
+        <div class="answer">
+          <form id="answer-form">
+            <label for="answer" data-t="answer">写下你听到的英文</label>
+            <textarea id="answer" maxlength="1024" rows="3" autocomplete="off" autocorrect="off" spellcheck="false" data-placeholder="placeholder" placeholder="在这里输入……"></textarea>
+            <div class="answer-actions">
+              <button type="submit" class="primary" data-t="check">检查答案</button>
+              <button type="button" id="reveal" class="text-button" data-t="reveal">直接看原句</button>
+            </div>
+            <p class="notice" id="notice" role="status"></p>
+          </form>
+          <section id="feedback" class="feedback" aria-label="Answer feedback" hidden>
+            <p id="assessment" class="assessment" role="status"></p>
+            <div id="word-diff" class="word-diff" aria-label="Word comparison"></div>
+            <p class="diff-key" id="diff-key" data-t="diffKey">标了「少写」的是漏掉的词，「多写」的是多听出来的词。</p>
+            <h3 data-t="transcript">原句</h3>
+            <p id="transcript" lang="en"></p>
+            <p id="translation" class="translation" lang="zh-CN"></p>
+          </section>
+        </div>
+        <nav class="exercise-nav" aria-label="Lesson navigation">
+          <button type="button" id="previous" class="secondary" data-t="previous">上一句</button>
+          <button type="button" id="next" class="secondary">下一句 →</button>
+        </nav>
+      </section>
+      <aside class="side">
+        <section class="lesson-panel" aria-labelledby="lesson-title">
+          <h2 id="lesson-title" data-t="lessons">选择练习</h2>
+          <div id="lessons" class="lesson-list"></div>
+        </section>
+        <section class="lesson-panel" aria-labelledby="progress-title">
+          <h2 id="progress-title" data-t="progress">本课进度</h2>
+          <p id="progress-label" class="muted" aria-live="polite"></p>
+          <div id="steps" class="steps"></div>
+        </section>
+        <p class="footnote" data-t="footnote">练习采用原创句子和合成语音。答案和进度保存在当前浏览器。</p>
+      </aside>
+      <section id="summary" class="summary" aria-labelledby="summary-title" hidden>
+        <h2 id="summary-title" tabindex="-1" data-t="summaryTitle">本课小结</h2>
+        <p id="summary-stats" role="status"></p>
+        <ol id="summary-lines"></ol>
+        <div class="answer-actions">
+          <button type="button" id="back" class="primary" data-t="back">返回练习</button>
+          <button type="button" id="restart" class="secondary" data-t="restart">清空本课并重练</button>
+        </div>
+      </section>
+    </div>
+  </main>
+</body>
+</html>
