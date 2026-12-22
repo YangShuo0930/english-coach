@@ -10,6 +10,7 @@ const ACCENTS = {
   sg: '新加坡口音',
   my: '马来西亚口音',
   in: '印度口音',
+  it: '意大利口音',
   nl: '荷兰口音',
   unk: '口音待确认'
 };
@@ -24,11 +25,11 @@ const CATEGORIES = [
 ];
 
 const VIDEOS = [
-  { id: 'flYQ6Ip5YvA', cat: 'power', accent: ['au'], title: 'Household bills could skyrocket if data centre power demands outpace energy supply | ABC NEWS', url: 'https://www.youtube.com/watch?v=flYQ6Ip5YvA', meta: 'ABC News (Australia) · 5 分 10 秒 · 12 月 3 日发布', why: '牛津经济研究院的新测算：如果数据中心用电增长快过新电源上线，澳大利亚家庭电费每年可能多出几百澳元。5 分钟左右，正好对上数据中心和电网、电价的话题，推荐今天先听。只有自动字幕。', voices: '澳大利亚广播公司 ABC 的新闻主播和记者，澳式口音（简介没写具体名字，按频道标）。' },
-  { id: 'sxxxTJGAot4', cat: 'giants', accent: ['us'], title: 'Future of proposed data center in Southfield in question', url: 'https://www.youtube.com/watch?v=sxxxTJGAot4', meta: 'CBS Detroit · 2 分 21 秒 · 12 月 2 日发布', why: '密歇根州 Southfield 市长说开发商迟迟没交规划方案，这个数据中心项目可能落空。很短，能学到市政府审批、提交方案这类规划用语。有人工英文字幕。', voices: '底特律 CBS 电视台的主播和记者，美式口音（简介没写名字，按频道标）。' },
-  { id: '_NMDP_c0ZfQ', cat: 'money', accent: ['au'], title: 'Data centre buildout preventing Australia sliding into recession: Ian Verrender | ABC NEWS', url: 'https://www.youtube.com/watch?v=_NMDP_c0ZfQ', meta: 'ABC News (Australia) · 3 分 21 秒 · 12 月 3 日发布', why: '澳大利亚最新 GDP 增长疲软，首席财经记者认为数据中心建设几乎是唯一撑住经济、避免衰退的力量。能听到投资怎样拉动 GDP 的说法。只有自动字幕。', voices: 'ABC 主播和首席财经记者 Ian Verrender，澳式口音。' },
-  { id: 'jEe06Cmro7I', cat: 'chips', accent: ['us', 'uk'], title: 'Huang Says Nvidia Chips Diverted to China, Reversing Denials', url: 'https://www.youtube.com/watch?v=jEe06Cmro7I', meta: 'Bloomberg Podcasts · 6 分 5 秒 · 12 月 3 日发布', why: '黄仁勋在美国众议院闭门作证时承认英伟达芯片流入了中国，但没说是否违反出口管制。适合学 export controls、diverted、testimony 等芯片地缘政治的词。有人工英文字幕。', voices: '彭博电台的美国主持人（美式口音），连线彭博科技记者 Ed Ludlow（英国人，英式口音）。' },
-  { id: 'Y8AsgoNhAv8', cat: 'smalltalk', accent: ['uk'], title: "Election victory for Spain's Conservatives | Learning English from the News", url: 'https://www.youtube.com/watch?v=Y8AsgoNhAv8', meta: 'BBC Learning English · 8 分 13 秒 · 12 月 2 日发布', why: '两位主持人用西班牙大选的新闻，讲解新闻标题里的几个常用词，比如联合政府 coalition。语速慢、解释清楚，网站有免费练习单。有人工英文字幕。', voices: 'BBC 学英语的两位主持人 Georgie 和 Becca，英式口音。' }
+  { id: 'TtkK7F-OrAQ', cat: 'giants', accent: ['us'], title: 'West Virginia governor says he was disappointed by AI data center building pause', url: 'https://www.youtube.com/watch?v=TtkK7F-OrAQ', meta: 'CBS News · 4 分 44 秒 · 12 月 12 日发布', why: '', voices: 'CBS News 24/7 节目 The Takeout 的主持人访谈西弗吉尼亚州州长 Patrick Morrisey，美式口音。' },
+  { id: '143Iikrk7XU', cat: 'money', accent: ['uk', 'us'], title: 'AI Data Center Boom Faces Growing Roadblocks', url: 'https://www.youtube.com/watch?v=143Iikrk7XU', meta: 'Bloomberg Television · 8 分 17 秒 · 12 月 12 日发布', why: '', voices: 'Bloomberg Tech 主持人 Ed Ludlow（英式口音）和 Lisa Abramowicz（美式口音），访谈 Eastdil Secured 首席执行官 Mike Van Konynenburg（美式口音）。' },
+  { id: 'fltPZ3UtpD0', cat: 'chips', accent: ['us'], title: 'Rep. Josh Gottheimer on Jensen Huang testimony: He was focused on cash over country', url: 'https://www.youtube.com/watch?v=fltPZ3UtpD0', meta: 'CNBC Television · 13 分 38 秒 · 12 月 11 日发布', why: '', voices: 'CNBC Squawk Box 主持人访谈新泽西州众议员 Josh Gottheimer，美式口音。' },
+  { id: 'NJ0NCENujgI', cat: 'twocities', accent: ['unk', 'my'], title: 'Can Malaysia\u2019s data centre boom survive US curbs?', url: 'https://www.youtube.com/watch?v=NJ0NCENujgI', meta: 'NST Online（新海峡时报）· 9 分 31 秒 · 12 月 7 日发布', why: '', voices: '马来西亚《新海峡时报》的节目，旁白口音待确认；简介标签提到马来西亚投资贸易工业部长 Johari Abdul Ghani，马来西亚口音。' },
+  { id: 'AeaSvauKFAQ', cat: 'smalltalk', accent: ['uk'], title: 'Climate change might affect your coffee! \u23f2\ufe0f 6 Minute English', url: 'https://www.youtube.com/watch?v=AeaSvauKFAQ', meta: 'BBC Learning English · 6 分 11 秒 · 12 月 10 日发布', why: '', voices: 'BBC Learning English 主持人 Neil 和 Georgie，英式口音。' }
 ];
 
 const DAYS = [];

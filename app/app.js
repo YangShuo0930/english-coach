@@ -83,12 +83,14 @@ const ICONS = {
   play: '<circle cx="12" cy="12" r="9.5"/><path d="M10 8.6v6.8l5.4-3.4z"/>',
   book: '<path d="M2.5 4.5h6A3.5 3.5 0 0 1 12 8v12a2.5 2.5 0 0 0-2.5-2.5h-7z"/><path d="M21.5 4.5h-6A3.5 3.5 0 0 0 12 8v12a2.5 2.5 0 0 1 2.5-2.5h7z"/>',
   layers: '<path d="M12 3 2.5 8 12 13l9.5-5z"/><path d="m2.5 16 9.5 5 9.5-5"/><path d="m2.5 12 9.5 5 9.5-5"/>',
+  plist: '<path d="M3 6h13M3 11h13M3 16h8"/><path d="m15.5 14.2 5.5 3.3-5.5 3.3z"/>',
   mic: '<rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M19 11a7 7 0 0 1-14 0"/><path d="M12 18v3.5M8.5 21.5h7"/>',
   clipboard: '<path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2.5" width="8" height="4" rx="1"/><path d="M8.5 12h7M8.5 16h5"/>',
   message: '<path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.4 8.4 0 0 1 3.8-.9h.5a8.5 8.5 0 0 1 8 8z"/>',
   calendar: '<rect x="3" y="4.5" width="18" height="17" rx="2"/><path d="M16 2.5v4M8 2.5v4M3 10h18"/>',
   sliders: '<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/>',
   check: '<path d="M20 6 9 17l-5-5"/>',
+  chevDown: '<path d="m6 9 6 6 6-6"/>',
   checkCircle: '<circle cx="12" cy="12" r="9.5"/><path d="m8 12.4 2.8 2.8 5.4-5.6"/>',
   clock: '<circle cx="12" cy="12" r="9.5"/><path d="M12 7v5l3.5 2"/>',
   zap: '<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',
@@ -111,6 +113,8 @@ const ICONS = {
   image: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/>',
   repeat: '<path d="m17 1 4 4-4 4"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><path d="m7 23-4-4 4-4"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/>',
   x: '<path d="M18 6 6 18M6 6l12 12"/>',
+  video: '<path d="m22 8-6 4 6 4z"/><rect x="2" y="6" width="14" height="12" rx="2"/>',
+  folder: '<path d="M21 18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h4.5l2 3H19a2 2 0 0 1 2 2z"/>',
   tool: '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.8-3.8a6 6 0 0 1-7.9 7.9l-6.9 6.9a2.1 2.1 0 0 1-3-3l6.9-6.9a6 6 0 0 1 7.9-7.9z"/>',
   feather: '<path d="M20.2 12.2a6 6 0 0 0-8.5-8.5L5 10.5V19h8.5z"/><path d="M16 8 2 22M17.5 15H9"/>',
   timer: '<circle cx="12" cy="13" r="8.5"/><path d="M12 9v4l2.5 2M9.5 2h5"/>',
@@ -142,7 +146,12 @@ const blank = () => ({
   // 收藏的表达 { 小写的词或短语: { word, us, uk, trs 中文意思, def 英文解释, ex 例句, occ 出处（视频、第几句、原文）, at 第一次收藏, last 最近一次 } }
   saved: {},
   // 收藏的视频 { 视频编号: { 标题、频道、时长等（视频换掉了也能显示）, at 收藏的时间 } }
-  savedVideos: {}
+  savedVideos: {},
+  // BBC 6 分钟英语：每一集对上的 YouTube 视频 { 集号 YYMMDD: { v YouTube 编号, dur 时长 } }，对上过一次就不用再找
+  bbc: {},
+  // 背单词（按艾宾浩斯遗忘曲线复习）：srs 每个词的记忆状态，words 精听时查过的词，daily 每天学几个新词，
+  // auto 查过的词也拿来背，dc 也背内置的数据中心词汇，say 出现单词时自动读一遍，days 每天新学 / 复习了几个
+  vocab: { srs: {}, words: {}, daily: 20, auto: true, dc: false, say: true, days: {} }
 });
 function load() {
   try {
@@ -157,6 +166,9 @@ function load() {
       if (!d.noTx || typeof d.noTx !== 'object') d.noTx = {};
       if (!d.saved || typeof d.saved !== 'object' || Array.isArray(d.saved)) d.saved = {};
       if (!d.savedVideos || typeof d.savedVideos !== 'object' || Array.isArray(d.savedVideos)) d.savedVideos = {};
+      if (!d.bbc || typeof d.bbc !== 'object' || Array.isArray(d.bbc)) d.bbc = {};
+      d.vocab = Object.assign(blank().vocab, d.vocab && typeof d.vocab === 'object' ? d.vocab : {});
+      ['srs', 'words', 'days'].forEach(k => { if (!d.vocab[k] || typeof d.vocab[k] !== 'object' || Array.isArray(d.vocab[k])) d.vocab[k] = {}; });
       return d;
     }
   } catch (e) { /* 读取失败就用空记录 */ }
@@ -414,7 +426,10 @@ const studyDay = (k = dayKey()) => S.study.days[k] || (S.study.days[k] = { sec: 
 const fmtMin = sec => { const m = Math.floor((sec || 0) / 60); return m >= 60 ? L(`${Math.floor(m / 60)} 小时 ${m % 60} 分`, `${Math.floor(m / 60)} h ${m % 60} min`) : L(`${m} 分钟`, `${m} min`); };
 // 真的在放（「停住」时视频其实在静音慢放循环，不算在放）
 function ytPlaying() { try { return !!(yt.player && yt.ready && yt.player.getPlayerState() === 1); } catch (e) { return false; } }
-const isStudying = now => current === 'listen' && document.visibilityState === 'visible' && (now - studyUI.lastActive < 180000 || ytPlaying());
+// 在学：精听页上（视频在放，或者 3 分钟内动过键盘 / 鼠标），或者正在背一组单词（3 分钟内动过）
+const isStudying = now => document.visibilityState === 'visible' && (
+  (current === 'listen' && (now - studyUI.lastActive < 180000 || ytPlaying())) ||
+  (current === 'browse' && browseTab() === 'words' && !!vocabUI.sess && vocabUI.sess.stage !== 'done' && now - studyUI.lastActive < 180000));
 // 每秒走一次：在学就把这一秒记上（窗口在后台时计时器会变慢，所以按实际过去的时间算，最多算 90 秒）；每 30 秒存一次
 function studyTick() {
   const now = Date.now(), dt = Math.min(90, (now - studyUI.lastTick) / 1000);
@@ -422,7 +437,8 @@ function studyTick() {
   if (dt > 0 && isStudying(now)) {
     const d = studyDay();
     d.sec += dt;
-    const v = listenVideo();
+    const v = current === 'listen' ? listenVideo() : null;   // 背单词的时间只算总时间，不算到某个视频上
+    if (!v) d.wsec = (d.wsec || 0) + dt;
     if (v) {
       d.vids[v.id] = (d.vids[v.id] || 0) + dt;
       if (S.history[v.id]) S.history[v.id].last = now;   // 历史记录里的「最近一次看」跟着更新
@@ -470,6 +486,8 @@ function paintStudy() {
   if (gb) gb.style.width = Math.min(100, d.sec / 60 / S.study.goal * 100).toFixed(1) + '%';
   if (gt) gt.textContent = goalText(d.sec);
 }
+// 每天目标的档位（分钟）。「最近一个月」日历的颜色也按这几档分深浅
+const GOAL_LEVELS = [30, 45, 60, 90, 120, 150, 180, 210, 240];
 function studyHtml() {
   const st = S.study, d = studyDay();
   const chips = (vals, cur) => vals.map(v => `<button class="chip ${v === cur ? 'on' : ''}" data-sg="${v}">${v}</button>`).join('');
@@ -483,8 +501,8 @@ function studyHtml() {
           <div class="st-k">${L('学习时间', 'Study time')}</div>
           <div class="st-big" id="stToday">${fmtMin(d.sec)}</div>
           <div class="st-gbar"><i id="stGoalBar" style="width:${Math.min(100, d.sec / 60 / st.goal * 100).toFixed(1)}%"></i></div>
-          <div class="st-goal"><span id="stGoalTxt">${goalText(d.sec)}</span><span class="st-gset">${L('改目标', 'Goal')} ${chips([30, 45, 60, 90], st.goal)}</span></div>
-          <p class="st-how">${L('怎么记录：在精听页面上听视频就自动计时，不用手动开始。视频在播放，或者 3 分钟内动过键盘、鼠标，就算在学习；离开精听页、窗口最小化，或者 3 分钟没动静、视频也没在播放，就自动停下。', 'How it works: time is recorded automatically while you listen on the listening page, with nothing to start. It counts while a video is playing, or if you used the keyboard or mouse in the last 3 minutes. It stops when you leave the listening page, minimise the window, or nothing happens for 3 minutes and no video is playing.')}</p>
+          <div class="st-goal"><span id="stGoalTxt">${goalText(d.sec)}</span><span class="st-gset">${L('改目标', 'Goal')} ${chips(GOAL_LEVELS, st.goal)}</span></div>
+          <p class="st-how">${L('怎么记录：在精听页面上听视频、或者在「背单词」里背一组词，就自动计时，不用手动开始。视频在播放，或者 3 分钟内动过键盘、鼠标，就算在学习；离开这两个地方、窗口最小化，或者 3 分钟没动静、视频也没在播放，就自动停下。', 'How it works: time is recorded automatically while you listen on the listening page or study a set in Words, with nothing to start. It counts while a video is playing, or if you used the keyboard or mouse in the last 3 minutes. It stops when you leave those pages, minimise the window, or nothing happens for 3 minutes and no video is playing.')}</p>
         </div>
         <div>
           <div class="st-k">${L('今天听的视频', 'Videos today')}</div>
@@ -548,10 +566,15 @@ function studyHtml() {
         ${cols}
       </div>
     </section>`;
-  // 最近一个月（30 天）：日历，一格一天，颜色越深学得越久（满每天目标是最深的颜色）
+  // 最近一个月（30 天）：日历，一格一天，颜色越深学得越久。深浅和「改目标」的档位一一对应：
+  // 0 没学，1 不到 30 分钟，2 满 30，3 满 45，4 满 60，5 满 90，6 满 120，7 满 150，8 满 180，9 满 210，10 满 240
   const month = Array.from({ length: 30 }, (_, i) => { const x = new Date(); x.setHours(0, 0, 0, 0); x.setDate(x.getDate() - 29 + i); return x; });
   const mm = month.map(x => Math.floor(((S.study.days[dayKey(x)] || {}).sec || 0) / 60));
-  const lvl = m => (m <= 0 ? 0 : m < st.goal * 0.25 ? 1 : m < st.goal * 0.5 ? 2 : m < st.goal ? 3 : 4);
+  const lvl = m => (m <= 0 ? 0 : 1 + GOAL_LEVELS.filter(v => m >= v).length);
+  const rangeText = l => (l === 0 ? L('没学', 'none') : l === 1 ? L(`不到 ${GOAL_LEVELS[0]} 分钟`, `under ${GOAL_LEVELS[0]} min`)
+    : l > GOAL_LEVELS.length ? L(`${GOAL_LEVELS[l - 2]} 分钟以上`, `${GOAL_LEVELS[l - 2]}+ min`)
+    : L(`${GOAL_LEVELS[l - 2]}–${GOAL_LEVELS[l - 1] - 1} 分钟`, `${GOAL_LEVELS[l - 2]}–${GOAL_LEVELS[l - 1] - 1} min`));
+  const goalLvl = lvl(st.goal);   // 你现在的目标在第几格
   const lead = (month[0].getDay() + 6) % 7;   // 第一天前面空几格（周一在最左边）
   const cells = Array.from({ length: lead }, () => '<div class="mc-empty"></div>').join('') + month.map((x, i) => {
     const m = mm[i], isToday = i === 29, newMonth = i === 0 || x.getDate() === 1;
@@ -570,8 +593,8 @@ function studyHtml() {
   const monthPanel = `<section class="panel st-month">
       <div class="sec-h"><h2>${L('最近一个月', 'Last 30 days')}</h2><span class="muted">${monthSummary}</span></div>
       <div class="mo-cal">${(EN() ? ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] : ['周一', '周二', '周三', '周四', '周五', '周六', '周日']).map(w => `<div class="mo-wd">${w}</div>`).join('')}${cells}</div>
-      <div class="mo-legend"><span>${L('少', 'Less')}</span>${[0, 1, 2, 3, 4].map(l => `<i class="l${l}"></i>`).join('')}<span>${L('多', 'More')}</span>
-        <span class="mo-note">${L(`颜色越深学得越久：不到 ${Math.round(st.goal / 4)} 分钟最浅，满每天目标（${st.goal} 分钟）最深`, `Darker means longer: under ${Math.round(st.goal / 4)} min is lightest, reaching the daily goal (${st.goal} min) is darkest`)}</span></div>
+      <div class="mo-legend"><span>${L('少', 'Less')}</span>${Array.from({ length: GOAL_LEVELS.length + 2 }, (_, l) => `<i class="l${l}${l === goalLvl ? ' goal' : ''}" title="${rangeText(l)}"></i>`).join('')}<span>${L('多', 'More')}</span>
+        <span class="mo-note">${L(`颜色越深学得越久，每一格对应一个目标档位（${GOAL_LEVELS.join('、')} 分钟）· 带框的是你现在的目标 ${st.goal} 分钟`, `Darker means longer; each shade is one goal level (${GOAL_LEVELS.join(', ')} min) · the outlined one is your goal, ${st.goal} min`)}</span></div>
     </section>`;
   return todayPanel + sentsPanel + weekPanel + monthPanel;
 }
@@ -630,7 +653,7 @@ function historyHtml() {
     const sec = histSec(h.id), t = new Date(h.last), dur = h.dur || durOf(v);
     const bits = [sec >= 60 ? L(`听了 ${fmtMin(sec)}`, `Listened ${fmtMin(sec)}`) : sec > 0 ? L('听了不到 1 分钟', 'Listened under 1 min') : '', far > 0 ? L(`听到第 ${far} / ${n} 句`, `up to sentence ${far} of ${n}`) : '', hard ? L(`难句 ${hard} 个`, `${hard} hard`) : ''].filter(Boolean);
     return `<div class="hi" data-hv="${esc(h.id)}" role="button" tabindex="0" title="${L('接着精听', 'Continue listening')}">
-        <span class="hi-th">${yid ? `<img src="https://i.ytimg.com/vi/${yid}/mqdefault.jpg" alt="" loading="lazy" decoding="async">` : ''}
+        <span class="hi-th">${yid ? `<img src="https://i.ytimg.com/vi/${yid}/mqdefault.jpg" alt="" loading="lazy" decoding="async">` : isLocal(v) ? localImg(v.id) : ''}
           ${dur ? `<span class="yv-dur">${esc(dur)}</span>` : ''}${far > 0 && n ? `<span class="yv-pg"><i style="width:${Math.round(far / n * 100)}%"></i></span>` : ''}</span>
         <span class="hi-tx"><span class="hi-t">${esc(h.title || v.title)}</span>
           <span class="hi-m">${esc([h.ch || chanOf(v), dur && L(`时长 ${dur}`, dur)].filter(Boolean).join(' · '))}</span>
@@ -676,13 +699,13 @@ function savedDetail(x) {
   if (!x) return `<div class="sv-empty">${L('选一个表达，看它的出处、原文、解释和例句', 'Pick an expression to see where it appeared, the original text, its meaning and examples')}</div>`;
   const ph = [x.us && `${L('美', 'US')} /${x.us}/`, x.uk && x.uk !== x.us && `${L('英', 'UK')} /${x.uk}/`].filter(Boolean).join(' · ');
   const trs = (x.trs || []).length
-    ? `<ul class="sv-trs">${x.trs.map(t => `<li>${t.pos ? `<em>${esc(t.pos)}</em>` : ''}${esc(t.tran)}</li>`).join('')}</ul>`
+    ? `<ul class="sv-trs">${x.trs.map(t => `<li>${posEm(t.pos)}${esc(t.tran)}</li>`).join('')}</ul>`
     : x.alt ? `<p class="sv-p">${esc(x.alt)}</p>` : '';
-  const def = (x.def || []).length ? `<ul class="sv-def">${x.def.map(t => `<li>${t.pos ? `<em>${esc(t.pos)}</em>` : ''}${esc(t.tran)}</li>`).join('')}</ul>` : '';
+  const def = (x.def || []).length ? `<ul class="sv-def">${x.def.map(t => `<li>${posEm(t.pos)}${esc(t.tran)}</li>`).join('')}</ul>` : '';
   const occ = (x.occ || []).length ? x.occ.map((o, i) => `
       <div class="sv-occ">
         <div class="sv-src">
-          ${o.yid ? `<img src="https://i.ytimg.com/vi/${esc(o.yid)}/mqdefault.jpg" alt="" loading="lazy" decoding="async">` : ''}
+          ${o.yid ? `<img src="https://i.ytimg.com/vi/${esc(o.yid)}/mqdefault.jpg" alt="" loading="lazy" decoding="async">` : isLocal({ id: o.vid }) ? localImg(o.vid) : ''}
           <div class="sv-src-tx"><b>${esc(o.title)}</b><span>${esc([o.ch, o.t != null ? fmtT(o.t) : '', L(`第 ${o.idx + 1} 句`, `sentence ${o.idx + 1}`), L(`${mdText(new Date(o.at))}收藏`, `saved ${mdText(new Date(o.at))}`)].filter(Boolean).join(' · '))}</span></div>
           <button class="btn sm" data-svplay="${i}">${ic('headphones', 15)}${L('去精听这一句', 'Listen to this sentence')}</button>
         </div>
@@ -758,18 +781,327 @@ function mountSaved() {
     delete S.saved[savedUI.sel]; savedUI.sel = null; save(); render();
   };
   // 去精听这一句：打开那个视频的精听页，跳到这一句并播放
-  $$('[data-svplay]').forEach(b => b.onclick = () => {
-    const o = x.occ[+b.dataset.svplay];
-    let v = allVideos().find(z => z.id === o.vid) || (o.yid && allVideos().find(z => ytIdOf(z) === o.yid));
-    if (!v) {
-      v = { id: o.vid, title: o.title, url: o.url || (o.yid ? `https://www.youtube.com/watch?v=${o.yid}` : ''), ch: o.ch, meta: o.ch || '', why: '', custom: true, home: true, cat: null, accent: ['unk'] };
-      S.videos.push(v);
-    }
-    const it = S.listen.v[v.id];
-    if (it && it.sents[o.idx]) it.pos = o.idx;
-    S.listen.cur = v.id; listenUI.show = true; listenUI.autoplayPos = it && it.sents[o.idx] ? o.idx : null;
-    go('listen');
-  });
+  $$('[data-svplay]').forEach(b => b.onclick = () => openOcc(x.occ[+b.dataset.svplay]));
+}
+// 打开一个表达出现的那个视频的精听页，跳到那一句并播放（字幕开着）
+function openOcc(o) {
+  if (!o) return;
+  let v = allVideos().find(z => z.id === o.vid) || (o.yid && allVideos().find(z => ytIdOf(z) === o.yid));
+  if (!v) {
+    v = { id: o.vid, title: o.title, url: o.url || (o.yid ? `https://www.youtube.com/watch?v=${o.yid}` : ''), ch: o.ch, meta: o.ch || '', why: '', custom: true, home: true, cat: null, accent: ['unk'] };
+    S.videos.push(v);
+  }
+  const it = S.listen.v[v.id];
+  if (it && it.sents[o.idx]) it.pos = o.idx;
+  S.listen.cur = v.id; listenUI.show = true; listenUI.autoplayPos = it && it.sents[o.idx] ? o.idx : null;
+  go('listen');
+}
+
+/* ---------- 背单词：按艾宾浩斯遗忘曲线安排复习 ----------
+   词从哪来：精听时收藏的表达（S.saved）、精听时查过的词（S.vocab.words：点单词查意思时自动记下，可以关）、
+   内置的数据中心词汇（data.js 的 VOCAB，可以关）。同一个词只算一个，收藏的优先。
+   每个词的记忆状态：S.vocab.srs[小写的词] = { s 走到复习间隔的第几格（0–9）, due 下次复习的时间, last 上次复习,
+     n 一共答了几次, miss 忘了几次, first 第一次学的时间, known 太熟了、以后不用再背 }
+   复习间隔照艾宾浩斯遗忘曲线排：5 分钟 → 30 分钟 → 12 小时 → 1 天 → 2 天 → 4 天 → 7 天 → 15 天 → 30 天 → 90 天。
+   - 认识：往后走一格（新词第一眼就认识：直接从「1 天后」开始）；
+   - 模糊：退一格，这一组里隔几个词再考一次；
+   - 不认识：回到第一格（5 分钟后），这一组里隔几个词再考一次；
+   - 看了答案发现记错了：按「不认识」算。
+   走到第 8 格（下次是 30 天以后）就算记住了；点了「太熟了」的词以后不再出现。 */
+const SRS_MIN = [5, 30, 720, 1440, 2880, 5760, 10080, 21600, 43200, 129600];
+const SRS_MASTER = 8;
+const srsLabel = i => (EN() ? ['5 min', '30 min', '12 h', '1 day', '2 days', '4 days', '7 days', '15 days', '30 days', '90 days'] : ['5 分钟', '30 分钟', '12 小时', '1 天', '2 天', '4 天', '7 天', '15 天', '30 天', '90 天'])[i];
+const vocabUI = { sess: null, extra: {} };
+const vocabDay = (k = dayKey()) => S.vocab.days[k] || (S.vocab.days[k] = { n: 0, r: 0 });
+const cleanTerm = w => String(w).replace(/\s*\([^)]*\)/g, '').split(/\s*\/\s*/)[0].trim();   // 'data centre (DC)' → 'data centre'
+// 要背的所有词：小写的词 → 词的内容（意思、例句、出处）
+function vocabPool() {
+  const m = new Map();
+  if (S.vocab.dc) WORDS.forEach(w => { const k = savedKey(w.en); m.set(k, { k, word: w.en, us: '', uk: '', trs: [{ pos: '', tran: w.cn }], def: [], ex: w.ex ? [{ en: w.ex, zh: '' }] : [], occ: [], src: 'dc', at: 0, ord: w.id }); });
+  if (S.vocab.auto) for (const [k, x] of Object.entries(S.vocab.words)) m.set(k, Object.assign({ trs: [], def: [], ex: [], occ: [] }, x, { k, src: 'looked' }));
+  for (const [k, x] of Object.entries(S.saved)) m.set(k, Object.assign({ trs: [], def: [], ex: [], occ: [] }, x, { k, src: 'saved' }));
+  return m;
+}
+// 一个词的内容：内置词汇没有音标和英文解释的，用查到的补上
+function vocabItem(k) {
+  const x = vocabPool().get(k), e = vocabUI.extra[k];
+  if (x && e) {
+    if (!x.us && !x.uk) { x.us = e.us || ''; x.uk = e.uk || ''; }
+    if (!(x.def || []).length) x.def = e.def || [];
+    if ((x.ex || []).length < 2) x.ex = (x.ex || []).concat(e.ex || []).slice(0, 2);
+  }
+  return x || null;
+}
+function vocabCounts(now = Date.now()) {
+  const c = { total: 0, due: 0, learning: 0, mastered: 0, fresh: 0 };
+  for (const x of vocabPool().values()) {
+    c.total++;
+    const r = S.vocab.srs[x.k];
+    if (!r) { c.fresh++; continue; }
+    if (r.known || r.s >= SRS_MASTER) c.mastered++; else c.learning++;
+    if (!r.known && r.due <= now) c.due++;
+  }
+  const d = vocabDay();
+  c.newToday = d.n; c.revToday = d.r;
+  c.newLeft = Math.min(c.fresh, Math.max(0, S.vocab.daily - d.n));
+  return c;
+}
+// 某个时间点说成人话：12 分钟后 / 今天 18:30 / 明天 09:00 / 12 月 9 日
+function whenText(ts) {
+  const now = Date.now(), d = new Date(ts), mins = Math.round((ts - now) / 60000);
+  if (mins <= 0) return L('现在', 'now');
+  if (mins < 60) return L(`${mins} 分钟后`, `in ${mins} min`);
+  const hm = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  if (dayKey(d) === dayKey()) return L(`今天 ${hm}`, `today ${hm}`);
+  const t = new Date(); t.setDate(t.getDate() + 1);
+  if (dayKey(d) === dayKey(t)) return L(`明天 ${hm}`, `tomorrow ${hm}`);
+  return mdText(d);
+}
+function nextDueText() {
+  let next = Infinity;
+  for (const x of vocabPool().values()) { const r = S.vocab.srs[x.k]; if (r && !r.known && r.due > Date.now() && r.due < next) next = r.due; }
+  return next < Infinity ? L(`下一次复习：${whenText(next)}`, `Next review: ${whenText(next)}`) : '';
+}
+// 开始一组：先复习到时间的词（最早该复习的在前），再学今天还没学的新词（收藏的 → 查过的 → 内置词汇）
+function startVocab(extraNew = 0) {
+  const now = Date.now(), pool = [...vocabPool().values()];
+  const rank = x => (x.src === 'saved' ? 0 : x.src === 'looked' ? 1 : 2);
+  const reviews = pool.filter(x => { const r = S.vocab.srs[x.k]; return r && !r.known && r.due <= now; })
+    .sort((a, b) => S.vocab.srs[a.k].due - S.vocab.srs[b.k].due).slice(0, 200);
+  const room = Math.max(0, S.vocab.daily - vocabDay().n) + extraNew;
+  const fresh = pool.filter(x => !S.vocab.srs[x.k])
+    .sort((a, b) => rank(a) - rank(b) || (rank(a) === 2 ? a.ord - b.ord : (b.at || 0) - (a.at || 0))).slice(0, room);
+  const queue = reviews.map(x => ({ k: x.k, isNew: false })).concat(fresh.map(x => ({ k: x.k, isNew: true })));
+  if (!queue.length) { toast(L('现在没有要背的词', 'Nothing to study right now')); return; }
+  vocabUI.sess = { queue, i: 0, stage: 'q', grade: null, t0: now, nNew: 0, nRev: 0, seen: {} };
+  studyUI.lastActive = now;
+  paintVocab();
+  sayCur();
+}
+const vocabCur = () => { const s = vocabUI.sess; return s && s.stage !== 'done' ? s.queue[s.i] || null : null; };
+function sayCur() { const c = vocabCur(), x = c && vocabItem(c.k); if (x && S.vocab.say) speak(cleanTerm(x.word)); }
+// 答一个词：认识 know / 模糊 vague / 不认识 forgot / 记错了 wrong / 太熟了 easy
+function vocabGrade(g) {
+  const s = vocabUI.sess, c = vocabCur();
+  if (!s || !c) return;
+  const now = Date.now();
+  studyUI.lastActive = now;
+  const count = () => { if (s.seen[c.k]) return; s.seen[c.k] = 1; if (c.isNew) { vocabDay().n++; s.nNew++; } else { vocabDay().r++; s.nRev++; } };
+  if (g === 'easy') {
+    const r = S.vocab.srs[c.k] || (S.vocab.srs[c.k] = { s: SRS_MIN.length - 1, n: 0, miss: 0, first: now });
+    Object.assign(r, { known: true, last: now, due: now + SRS_MIN[SRS_MIN.length - 1] * 60000 });
+    count();
+    s.queue = s.queue.filter((q, j) => j <= s.i || q.k !== c.k);   // 后面排着的同一个词也拿掉
+    save(); vocabNext(); return;
+  }
+  let r = S.vocab.srs[c.k];
+  if (g === 'wrong') {
+    if (s.stage !== 'a' || s.grade !== 'know' || !r) return;
+    Object.assign(r, { s: 0, miss: (r.miss || 0) + 1, due: now + SRS_MIN[0] * 60000 });
+    s.grade = 'forgot'; requeueCur(s, c); save(); paintVocab(); return;
+  }
+  if (s.stage !== 'q') return;
+  const first = !r;
+  if (!r) r = S.vocab.srs[c.k] = { s: 0, n: 0, miss: 0, first: now };
+  if (first) r.s = g === 'know' ? 3 : g === 'vague' ? 1 : 0;
+  else if (g === 'know') r.s = Math.min(r.s + 1, SRS_MIN.length - 1);
+  else if (g === 'vague') r.s = Math.max(1, r.s - 1);
+  else { r.s = 0; r.miss = (r.miss || 0) + 1; }
+  Object.assign(r, { due: now + SRS_MIN[r.s] * 60000, last: now, n: (r.n || 0) + 1 });
+  count();
+  if (g !== 'know') requeueCur(s, c);
+  s.stage = 'a'; s.grade = g;
+  save(); paintVocab();
+}
+// 没记住的：这一组里隔 4 个词再考一次（后面不够 4 个就放最后）
+function requeueCur(s, c) {
+  if (s.queue.some((q, j) => j > s.i && q.k === c.k)) return;
+  s.queue.splice(Math.min(s.queue.length, s.i + 5), 0, { k: c.k, isNew: false, again: true });
+}
+function vocabNext() {
+  const s = vocabUI.sess;
+  if (!s) return;
+  s.i++; s.stage = s.i >= s.queue.length ? 'done' : 'q'; s.grade = null;
+  paintVocab();
+  if (s.stage === 'q') sayCur();
+}
+// 先到这里：学过的给个小结，一个都没答就直接回首页
+function endVocab(quiet) {
+  const s = vocabUI.sess;
+  if (!s) return;
+  if (!quiet && s.stage !== 'done' && (s.nNew || s.nRev)) s.stage = 'done'; else vocabUI.sess = null;
+  paintVocab();
+}
+// 内置词汇没有音标和英文解释：出现的时候顺便查一下（每个词只查一次）
+async function enrichCur(k) {
+  const x = vocabPool().get(k);
+  if (!x || vocabUI.extra[k] || ((x.us || x.uk) && (x.def || []).length)) return;
+  vocabUI.extra[k] = {};
+  try {
+    const res = await dictLookup(cleanTerm(x.word));
+    vocabUI.extra[k] = { us: res.us, uk: res.uk, def: res.def || [], ex: res.ex || [] };
+    const c = vocabCur();
+    if (c && c.k === k) paintVocab();
+  } catch (e) { /* 查不到就算了 */ }
+}
+// 精听时查过的词：自动记下来（意思、例句、出现在哪一句），拿来背。最多留 1500 个，先删最早查的、还没开始背的
+function noteLookup(res, ctx) {
+  if (!S.vocab.auto) return;
+  const k = savedKey(res.word);
+  if (!k || k.length > 60 || S.saved[k]) return;
+  const now = Date.now(), item = S.vocab.words[k] || { word: res.word, at: now, occ: [] };
+  Object.assign(item, { word: res.word, us: res.us || '', uk: res.uk || '', trs: (res.trs || []).slice(0, 3), alt: res.alt || '', def: (res.def || []).slice(0, 1), ex: (res.ex || []).slice(0, 2), last: now });
+  if (ctx && !item.occ.some(o => o.vid === ctx.vid && o.idx === ctx.idx)) item.occ.unshift(ctx);
+  item.occ = item.occ.slice(0, 2);
+  S.vocab.words[k] = item;
+  const keys = Object.keys(S.vocab.words);
+  if (keys.length > 1500) {
+    keys.sort((a, b) => (!!S.vocab.srs[a] - !!S.vocab.srs[b]) || (S.vocab.words[a].at || 0) - (S.vocab.words[b].at || 0))
+      .slice(0, keys.length - 1500).forEach(x => delete S.vocab.words[x]);
+  }
+  save();
+}
+
+function wordsHtml() { return `<div id="vcRoot">${wordsInner()}</div>`; }
+function wordsInner() {
+  const s = vocabUI.sess;
+  if (s && s.stage === 'done') return vocabDoneHtml();
+  if (s) return vocabSessHtml();
+  return vocabHomeHtml();
+}
+function vocabHomeHtml() {
+  const c = vocabCounts(), now = Date.now(), pool = [...vocabPool().values()];
+  const stat = (k, n, sub) => `<div class="ss-s"><div class="st-k">${k}</div><div class="ss-n">${n}</div>${sub ? `<div class="ss-sub">${sub}</div>` : ''}</div>`;
+  let go;
+  if (!c.total) go = `<p class="vc-empty">${L('还没有要背的词。精听时显示字幕、点单词查意思，查过的词会自动加进来；收藏的表达也会加进来。也可以在下面打开内置的数据中心词汇。', 'No words yet. While listening, show the subtitles and click words to look them up: looked-up words are added here automatically, and so are saved expressions. You can also turn on the built-in data-centre words below.')}</p>`;
+  else if (c.due + c.newLeft) go = `<button class="btn dark vc-start" id="vcStart">${ic('play', 16)}${L('开始背单词', 'Start')}<span>${[c.due ? L(`复习 ${c.due} 个`, `${c.due} to review`) : '', c.newLeft ? L(`新词 ${c.newLeft} 个`, `${c.newLeft} new`) : ''].filter(Boolean).join(' · ')}</span></button>`;
+  else go = `<div class="vc-doneline">${ic('check', 16, 1.8)}<span>${L('今天的任务完成了。', 'All done for today.')} ${nextDueText()}</span>${c.fresh ? `<button class="btn" id="vcMore">${L('再学 10 个新词', 'Learn 10 more')}</button>` : ''}</div>`;
+  const today = `<section class="panel vc-today">
+      <div class="sec-h"><h2>${L('今天', 'Today')}</h2><span class="muted">${L('按艾宾浩斯遗忘曲线安排复习：快忘的时候正好再见一次', 'Reviews follow the Ebbinghaus forgetting curve: you see each word again just before you would forget it')}</span></div>
+      <div class="ss-stats vc-stats">
+        ${stat(L('现在该复习', 'Due now'), c.due)}
+        ${stat(L('今天的新词', 'New today'), `${c.newToday}<small> / ${S.vocab.daily}</small>`)}
+        ${stat(L('学习中', 'Learning'), c.learning)}
+        ${stat(L('已记住', 'Remembered'), c.mastered, L(`一共 ${c.total} 个词`, `${c.total} words in all`))}
+      </div>
+      <div class="vc-go">${go}</div>
+    </section>`;
+  // 记忆曲线：每个词走到了哪一格（答对往后走，答错回到开头）
+  const by = Array(SRS_MIN.length).fill(0);
+  let known = 0;
+  for (const x of pool) { const r = S.vocab.srs[x.k]; if (!r) continue; if (r.known) known++; else by[r.s]++; }
+  const curve = `<section class="panel vc-curve">
+      <div class="sec-h"><h2>${L('记忆曲线', 'Memory curve')}</h2><span class="muted">${L('每一格是下一次复习隔多久；数字是现在停在这一格的词', 'Each step is how long until the next review; the number is how many words are on that step')}</span></div>
+      <div class="vc-steps">${SRS_MIN.map((m, i) => `<div class="vc-st ${i >= SRS_MASTER ? 'm' : ''}"><b>${by[i]}</b><span>${srsLabel(i)}</span></div>`).join('')}</div>
+      <p class="vc-note">${L(`答「认识」往后走一格，间隔越来越长；「模糊」退一格；「不认识」回到 5 分钟。走到 30 天就算记住了${known ? `（另外有 ${known} 个标了「太熟了」，不再出现）` : ''}。`, `"Know it" moves a word one step right, so the gaps keep growing; "Not sure" moves it one step back; "Don't know" sends it back to 5 minutes. Reaching 30 days counts as remembered${known ? ` (plus ${known} marked "too easy", no longer shown)` : ''}.`)}</p>
+    </section>`;
+  // 接下来 7 天每天要复习多少个（今天包括已经到时间的）
+  const days = Array.from({ length: 7 }, (_, i) => { const x = new Date(); x.setHours(0, 0, 0, 0); x.setDate(x.getDate() + i); return x; });
+  const live = pool.map(x => S.vocab.srs[x.k]).filter(r => r && !r.known);
+  const cnt = days.map((x, i) => { const a = i === 0 ? -Infinity : x.getTime(), b = x.getTime() + 864e5; return live.filter(r => r.due >= a && r.due < b).length; });
+  const top = Math.max(5, ...cnt) * 1.15;
+  const cols = days.map((x, i) => {
+    const n = cnt[i], h = n / top * 100, isToday = i === 0;
+    return `<div class="st-col ${isToday ? 'today' : ''}" tabindex="0" aria-label="${mdText(x)} ${L(`要复习 ${n} 个`, `${n} to review`)}">
+        ${n ? `<span class="st-val" style="bottom:calc(${h.toFixed(1)}% + 6px)">${n}</span>` : ''}
+        <i class="st-bar ${n ? '' : 'zero'}" style="height:${n ? Math.max(1.5, h).toFixed(1) + '%' : '2px'}"></i>
+        <span class="st-tip" style="bottom:calc(${h.toFixed(1)}% + 10px)"><b>${mdwText(x)}</b>${L(`要复习 ${n} 个`, ` ${n} to review`)}</span>
+        <span class="st-day">${isToday ? L('今天', 'Today') : wdText(x)}<em>${x.getMonth() + 1}/${x.getDate()}</em></span>
+      </div>`;
+  }).join('');
+  const week = `<section class="panel vc-week">
+      <div class="sec-h"><h2>${L('接下来 7 天要复习', 'Reviews in the next 7 days')}</h2><span class="muted">${L('今天这一根包括已经到时间、还没复习的', "Today's bar includes reviews that are already due")}</span></div>
+      <div class="st-plot vc-plot">${cols}</div>
+    </section>`;
+  // 设置：每天几个新词、词从哪来、要不要自动读
+  const nSaved = Object.keys(S.saved).length, nLooked = Object.keys(S.vocab.words).length;
+  const chip = (on, attr, label) => `<button class="chip ${on ? 'on' : ''}" ${attr}>${label}</button>`;
+  const set = `<section class="panel vc-set">
+      <div class="sec-h"><h2>${L('设置', 'Settings')}</h2></div>
+      <div class="vc-row"><span class="vc-k">${L('每天学几个新词', 'New words a day')}</span><div class="chips">${[10, 20, 30, 50].map(n => chip(S.vocab.daily === n, `data-vd="${n}"`, n)).join('')}</div></div>
+      <div class="vc-row"><span class="vc-k">${L('词从哪来', 'Words from')}</span><div class="chips">
+        <span class="chip on vc-fixed" title="${L('一直都在', 'Always included')}">${L(`收藏的表达 ${nSaved}`, `Saved expressions ${nSaved}`)}</span>
+        ${chip(S.vocab.auto, 'data-vsrc="auto"', L(`精听时查过的词 ${nLooked}`, `Words looked up while listening ${nLooked}`))}
+        ${chip(S.vocab.dc, 'data-vsrc="dc"', L(`数据中心词汇 ${WORDS.length}`, `Data-centre words ${WORDS.length}`))}
+      </div></div>
+      <div class="vc-row"><span class="vc-k">${L('出现时自动读一遍', 'Read each word aloud')}</span><div class="chips">${chip(S.vocab.say, 'data-vsay="1"', L('读', 'On'))}${chip(!S.vocab.say, 'data-vsay="0"', L('不读', 'Off'))}</div></div>
+      <p class="vc-note">${L('快捷键：1 认识 · 2 模糊 · 3 不认识 · 空格 下一个 · R 再读一遍 · Esc 先到这里', 'Shortcuts: 1 know · 2 not sure · 3 don\'t know · Space next · R read again · Esc stop')}</p>
+    </section>`;
+  return today + curve + week + set;
+}
+function vocabSessHtml() {
+  const s = vocabUI.sess, c = vocabCur(), x = c && vocabItem(c.k);
+  if (!x) { vocabUI.sess = null; return vocabHomeHtml(); }
+  const r = S.vocab.srs[c.k], done = s.i + (s.stage === 'a' ? 1 : 0), left = s.queue.length - done;   // 答完的这个不算在「还剩」里
+  const ph = [x.us && `${L('美', 'US')} /${x.us}/`, x.uk && x.uk !== x.us && `${L('英', 'UK')} /${x.uk}/`].filter(Boolean).join(' · ');
+  const tag = c.again ? L('再考一次', 'Once more') : c.isNew ? L('新词', 'New word') : L(`复习 · 第 ${((r && r.n) || 0) + 1} 次`, `Review #${((r && r.n) || 0) + 1}`);
+  const head = `<div class="vc-top"><span>${L(`还剩 ${left} 个 · 新学 ${s.nNew} · 复习 ${s.nRev}`, `${left} left · ${s.nNew} new · ${s.nRev} reviewed`)}</span><button class="link" id="vcQuit">${L('先到这里（Esc）', 'Stop here (Esc)')}</button></div>
+      <div class="vc-pbar"><i style="width:${(done / s.queue.length * 100).toFixed(1)}%"></i></div>`;
+  const word = `<div class="vc-tag">${tag}</div><div class="vc-word">${esc(x.word)}</div>
+      <div class="vc-ph">${ph ? `<span>${esc(ph)}</span>` : ''}<button class="wp-say" id="vcSay" title="${L('读一遍（R）', 'Read aloud (R)')}">${ic('volume', 18)}</button></div>`;
+  if (s.stage === 'q') {
+    return `<section class="panel vc-sess">${head}<div class="vc-card">${word}
+        <div class="vc-acts">
+          <button class="vc-b" data-vg="know"><b>${L('认识', 'Know it')}</b><kbd>1</kbd></button>
+          <button class="vc-b" data-vg="vague"><b>${L('模糊', 'Not sure')}</b><kbd>2</kbd></button>
+          <button class="vc-b" data-vg="forgot"><b>${L('不认识', "Don't know")}</b><kbd>3</kbd></button>
+        </div>
+        <button class="link vc-easy" data-vg="easy">${L('太熟了，以后不用再背', 'Too easy, never show again')}</button></div></section>`;
+  }
+  const verdict = s.grade === 'know' ? L('认识', 'You knew it') : s.grade === 'vague' ? L('模糊 · 等一下再考你一次', 'Not sure · it will come back in this set') : L('不认识 · 等一下再考你一次', "Didn't know · it will come back in this set");
+  const next = r && !r.known ? L(`下次复习：${whenText(r.due)}`, `Next review: ${whenText(r.due)}`) : '';
+  const trs = (x.trs || []).length ? `<ul class="sv-trs">${x.trs.map(t => `<li>${posEm(t.pos)}${esc(t.tran)}</li>`).join('')}</ul>` : x.alt ? `<ul class="sv-trs"><li>${esc(x.alt)}</li></ul>` : '';
+  const def = (x.def || []).length ? `<ul class="sv-def">${x.def.slice(0, 2).map(t => `<li>${posEm(t.pos)}${esc(t.tran)}</li>`).join('')}</ul>` : '';
+  const o = (x.occ || [])[0];
+  const occ = o && o.sent ? `<div class="vc-occ"><div class="vc-occ-s">${markExpr(o.sent, o.q || x.word)}</div>
+      <div class="vc-occ-m"><span>${esc([o.title, o.t != null ? fmtT(o.t) : ''].filter(Boolean).join(' · '))}</span><button class="link" id="vcOcc">${L('去精听这一句 ›', 'Listen to this sentence ›')}</button></div></div>` : '';
+  const ex = (x.ex || []).length ? `<ul class="vc-ex">${x.ex.slice(0, 2).map(e => `<li><p>${markExpr(e.en, cleanTerm(x.word))}</p>${e.zh ? `<p class="zh">${esc(e.zh)}</p>` : ''}</li>`).join('')}</ul>` : '';
+  return `<section class="panel vc-sess">${head}<div class="vc-card vc-a">${word}
+      <div class="vc-verdict ${s.grade}">${verdict}${next ? `<span>${next}</span>` : ''}</div>
+      <div class="vc-ans">${trs}${def}${occ}${ex}</div>
+      <div class="vc-acts2">${s.grade === 'know' ? `<button class="btn" data-vg="wrong">${L('记错了', 'I was wrong')}</button>` : ''}<button class="btn dark" id="vcNext">${L('下一个', 'Next')}<kbd>${L('空格', 'Space')}</kbd></button></div>
+    </div></section>`;
+}
+function vocabDoneHtml() {
+  const s = vocabUI.sess, mins = Math.max(1, Math.round((Date.now() - s.t0) / 60000)), c = vocabCounts();
+  const more = c.due + c.newLeft
+    ? `<button class="btn dark" id="vcStart">${L('接着背', 'Keep going')}</button>`
+    : c.fresh ? `<button class="btn dark" id="vcMore">${L('再学 10 个新词', 'Learn 10 more')}</button>` : '';
+  return `<section class="panel vc-fin">
+      <h2>${L('这一组完成了', 'Set complete')}</h2>
+      <p class="vc-fin-n">${L(`新学 ${s.nNew} 个 · 复习 ${s.nRev} 个 · 用了 ${mins} 分钟`, `${s.nNew} new · ${s.nRev} reviewed · ${mins} min`)}</p>
+      <p class="muted">${nextDueText()}</p>
+      <div class="actions">${more}<button class="btn" id="vcHome">${L('回到背单词首页', 'Back to Words')}</button></div>
+    </section>`;
+}
+// 只重画「背单词」这一栏（不重画整页），顺便更新标签上的数字
+function paintVocab() {
+  const root = $('#vcRoot');
+  if (root) { root.innerHTML = wordsInner(); bindWords(); }
+  const t = $('.yb-tabs [data-bt="words"]');
+  if (t) {
+    const n = vocabCounts().due;
+    let b = t.querySelector('.yb-n');
+    if (!b) { b = document.createElement('span'); b.className = 'yb-n'; t.appendChild(b); }
+    b.hidden = !n; b.textContent = n;
+  }
+}
+function mountWords() { if (browseTab() === 'words') bindWords(); }
+function bindWords() {
+  const on = (id, f) => { const el = $(id); if (el) el.onclick = f; };
+  on('#vcStart', () => startVocab(0));
+  on('#vcMore', () => startVocab(10));
+  on('#vcHome', () => { vocabUI.sess = null; paintVocab(); });
+  on('#vcQuit', () => endVocab());
+  on('#vcNext', () => vocabNext());
+  on('#vcSay', () => { const c = vocabCur(), x = c && vocabItem(c.k); if (x) speak(cleanTerm(x.word)); });
+  on('#vcOcc', () => { const c = vocabCur(), x = c && vocabItem(c.k); if (x && x.occ && x.occ[0]) { endVocab(true); openOcc(x.occ[0]); } });
+  $$('[data-vg]').forEach(b => b.onclick = () => { b.blur(); vocabGrade(b.dataset.vg); });
+  $$('[data-vd]').forEach(b => b.onclick = () => { S.vocab.daily = +b.dataset.vd; save(); paintVocab(); });
+  $$('[data-vsrc]').forEach(b => b.onclick = () => { const k = b.dataset.vsrc; S.vocab[k] = !S.vocab[k]; save(); paintVocab(); });
+  $$('[data-vsay]').forEach(b => b.onclick = () => { S.vocab.say = b.dataset.vsay === '1'; save(); paintVocab(); });
+  const c = vocabCur();
+  if (c) enrichCur(c.k);
 }
 
 /* ---------- 设置：白天 / 夜间、中文 / 英文 ---------- */
@@ -791,7 +1123,7 @@ function settingsHtml() {
         <div class="seg" role="group">${Object.entries(FONTS).map(([k, f]) => `<button class="seg-b ff-${k} ${k === fontKey() ? 'on' : ''}" data-font-set="${k}" aria-pressed="${k === fontKey()}">${f.label}</button>`).join('')}</div>
       </div>
       <div class="set-row set-about">
-        <div class="set-tx"><b>${L('关于', 'About')}</b><span>${L('英语教练是一个独立、非商业的个人英语学习工具，与 YouTube、Google、网易有道、Anthropic 均无关联。视频、字幕和词典内容的版权归各自所有者，软件不保存或传播这些内容；你的学习记录只保存在这台电脑上。请自行遵守 YouTube 服务条款，勿用于商业用途。软件按现状提供，不作任何保证。', 'English Coach is an independent, non-commercial tool for personal language learning. It is not affiliated with YouTube, Google, NetEase Youdao or Anthropic. Video, caption and dictionary content belong to their owners and are not redistributed; your study records stay on this computer. Please follow YouTube\'s Terms of Service and do not use it commercially. Provided "as is", without warranty.')}</span></div>
+        <div class="set-tx"><b>${L('关于', 'About')}</b><span>${L('英语教练是一个独立、非商业的个人英语学习工具，与 YouTube、Google、BBC、网易有道、Anthropic 均无关联。视频、字幕和词典内容的版权归各自所有者，软件不保存或传播这些内容；你的学习记录只保存在这台电脑上。请自行遵守 YouTube 服务条款，勿用于商业用途。软件按现状提供，不作任何保证。', 'English Coach is an independent, non-commercial tool for personal language learning. It is not affiliated with YouTube, Google, the BBC, NetEase Youdao or Anthropic. Video, caption and dictionary content belong to their owners and are not redistributed; your study records stay on this computer. Please follow YouTube\'s Terms of Service and do not use it commercially. Provided "as is", without warranty.')}</span></div>
       </div>
     </section>`;
 }
@@ -807,29 +1139,38 @@ function mountSettings() {
 }
 
 /* 「我的 YouTube 主页」：小服务器在后台（没有窗口）打开你登录过的 YouTube，读出视频列表。
-   有三种来源（homeUI.view）：首页 { kind: 'home' }、首页上方的某个分类 { kind: 'chip', chip }、搜索 { kind: 'search', q }。
+   有四种来源（homeUI.view）：首页 { kind: 'home' }、首页上方的某个分类 { kind: 'chip', chip }、搜索 { kind: 'search', q }、
+   某个频道 { kind: 'channel', cu: '/@名字', ch: 频道名, tab: '' 视频 / 'pl' 合集 }（点视频下面的频道名或头像打开）、
+   某个合集 { kind: 'playlist', pl: 合集编号, title, fv: 封面视频, cu, ch }（频道「合集」里点开）。
+   频道、合集是往里点的一层层：homeUI.stack 记着点进来之前的每一层（和滑到的位置），「返回」/ Esc 一层层回去。
    homeUI.data = 首页 { signedIn, items: [{ v, title, ch, dur, info }], chipList, at }；
-   homeUI.feed = 最近一次分类 / 搜索的结果（src 记着是哪个分类或搜的什么）。refreshing 表示正在后台读。
+   homeUI.feed = 小服务器最近一次读的分类 / 搜索 / 频道 / 合集（src 记着是哪个来源）。refreshing 表示正在后台读。
+   homeUI.cache = 之前读过的各个来源（按来源存，最多 16 份）：返回上一层时直接显示，不用重新读。
    mode：'refresh' 重新读一遍（换一批），'more' 往下滑到底时接着加载（新视频接在后面）。
    小服务器分两次读：先读十几个马上显示，再接着读剩下的。shown：这一轮已经显示到第几个（-1 = 新列表还没到）；
    reqAt：这一轮是什么时候开始读的（用来分辨读到的是不是新列表）。 */
 const homeUI = { data: null, feed: null, loaded: false, refreshing: false, timer: null, waitLogin: false, mode: 'refresh', prevLen: 0,
-  moreEnd: false, moreMsg: '', view: { kind: 'home' }, queued: false, shown: -1, reqAt: 0 };
+  moreEnd: false, moreMsg: '', view: { kind: 'home' }, queued: false, shown: -1, reqAt: 0, stack: [], cache: {} };
 // 默认打开左边的「我的 YouTube 主页」；上次停在「推荐视频」就还打开那一栏
-const browseTab = () => (['today', 'study', 'history', 'saved', 'settings'].includes(S.settings.browseTab) ? S.settings.browseTab : 'mine');
+const browseTab = () => (['today', 'study', 'history', 'saved', 'words', 'settings'].includes(S.settings.browseTab) || (S.settings.browseTab === 'local' && localUI.on) || (S.settings.browseTab === 'bbc' && bbcOn()) ? S.settings.browseTab : 'mine');
 const todayVids = () => allVideos().filter(v => !v.home);
 // 标题里英文字母多、中日韩文字很少，就当作英文视频
 const isEnTitle = t => { const lat = (t.match(/[A-Za-z]/g) || []).length, cjk = (t.match(/[぀-ヿ㐀-鿿가-힯]/g) || []).length; return lat >= 6 && cjk <= lat / 10; };
 // 主页上的一个视频 → 软件里的视频（已经精听过的就用存着的那个，进度都在）
 function homeVid(it) {
   const have = allVideos().find(x => ytIdOf(x) === it.v);
-  if (have) return have;
+  if (have) { if (it.cu && !have.cu) have.cu = it.cu; return have; }   // 记下频道地址：卡片上点频道名能打开这个频道
   const info = it.info || [];
-  return { id: it.v, title: it.title, url: `https://www.youtube.com/watch?v=${it.v}`, ch: it.ch || '', dur: it.dur || '', when: info[info.length - 1] || '',
+  return { id: it.v, title: it.title, url: `https://www.youtube.com/watch?v=${it.v}`, ch: it.ch || '', cu: it.cu || '', dur: it.dur || '', when: info[info.length - 1] || '',
     meta: [it.ch, it.dur].filter(Boolean).join(' · '), why: '', custom: true, home: true, cat: null, accent: ['unk'] };
 }
-const findVid = id => allVideos().find(x => x.id === id)
-  || [].concat((homeUI.data && homeUI.data.items) || [], (homeUI.feed && homeUI.feed.items) || []).filter(it => it.v === id).map(homeVid)[0] || savedVid(id);
+// 读到的列表里的一个视频：先找现在看的列表，再找首页、最近读的、之前读过的
+function feedItem(id) {
+  const lists = [viewItems() || [], (homeUI.data && homeUI.data.items) || [], (homeUI.feed && homeUI.feed.items) || []].concat(Object.values(homeUI.cache).map(f => f.items || []));
+  for (const l of lists) { const it = l.find(x => x.v === id); if (it) return it; }
+  return null;
+}
+const findVid = id => allVideos().find(x => x.id === id) || localVid(id) || (feedItem(id) && homeVid(feedItem(id))) || savedVid(id);
 // 收藏的视频 → 软件里的视频（用存着的那份）
 function savedVid(id) {
   const x = S.savedVideos && S.savedVideos[id];
@@ -853,38 +1194,148 @@ function paintSavedBadge() {
   b.hidden = !n;
   b.textContent = n;
 }
-// 现在这个来源对应的分类名 / 搜索词
-const viewSrc = () => ({ chip: homeUI.view.kind === 'chip' ? homeUI.view.chip : '', q: homeUI.view.kind === 'search' ? homeUI.view.q : '' });
-// 现在这个来源读到的视频；还没读过就是 null
+// 现在这个来源：分类名 / 搜索词 / 频道地址（tab 'pl' = 频道的「合集」页）/ 合集编号
+function viewSrc() {
+  const v = homeUI.view;
+  return { chip: v.kind === 'chip' ? v.chip : '', q: v.kind === 'search' ? v.q : '', cu: v.kind === 'channel' ? v.cu : '',
+    tab: v.kind === 'channel' && v.tab === 'pl' ? 'pl' : '', pl: v.kind === 'playlist' ? v.pl : '' };
+}
+// 来源的名字（读到的列表按它记在 homeUI.cache 里）。搜索还要看发布时间：换了发布时间就是另一份搜索结果
+const srcKey = s => [s.chip, s.q, s.q ? s.upd : '', s.cu, s.tab, s.pl].map(x => x || '').join('|');
+// 现在这个来源读到的那一份：小服务器最近读的就是它，就用那份；不然用之前读过的（返回上一层时马上显示）
+function viewFeed() {
+  if (homeUI.view.kind === 'home') return homeUI.data;
+  const s = viewSrc(), k = srcKey(Object.assign(s, { upd: s.q ? updKey() : '' })), f = homeUI.feed;
+  return (f && f.src && srcKey(f.src) === k) ? f : (homeUI.cache[k] || null);
+}
+// 现在这个来源读到的视频（频道的「合集」页是一个个合集）；还没读过就是 null
 function viewItems() {
   if (homeUI.view.kind === 'home') return (homeUI.data && homeUI.data.signedIn && homeUI.data.items) || null;
-  const f = homeUI.feed, s = viewSrc();
+  const f = viewFeed();
   // 旧版读的分类列表（没有 chipOk）：那时分类其实没切换成功，读到的是首页的视频，不算，重新读
-  if (f && s.chip && f.chipOk === undefined) return null;
-  return (f && f.src && (f.src.chip || '') === s.chip && (f.src.q || '') === s.q && f.items) || null;
+  if (f && homeUI.view.kind === 'chip' && f.chipOk === undefined) return null;
+  return (f && f.items) || null;
 }
-const viewData = () => (homeUI.view.kind === 'home' ? homeUI.data : homeUI.feed);
+const viewData = () => viewFeed();
+// 读到的列表按来源记下来（最多 16 份，最近用的排在后面）
+function rememberFeed(f) {
+  if (!f || !f.src || !Array.isArray(f.items)) return;
+  const c = homeUI.cache, k = srcKey(f.src);
+  delete c[k]; c[k] = f;
+  const ks = Object.keys(c);
+  if (ks.length > 16) ks.slice(0, ks.length - 16).forEach(x => delete c[x]);
+}
 // 分类名、搜索词转成 base64 发给小服务器（中文和符号不会出问题）
 const b64 = s => btoa(Array.from(new TextEncoder().encode(s), b => String.fromCharCode(b)).join(''));
 async function homeLoad() {
   if (location.protocol === 'file:') return;
   try {
     const r = await fetch('/__home', { cache: 'no-store' });
-    if (r.ok) { const j = await r.json(); homeUI.data = j.data || null; homeUI.feed = j.feed || null; homeUI.refreshing = !!j.refreshing; }
+    if (r.ok) { const j = await r.json(); homeUI.data = j.data || null; homeUI.feed = j.feed || null; homeUI.refreshing = !!j.refreshing; rememberFeed(homeUI.feed); }
   } catch (e) { /* 小服务器没开 */ }
   homeUI.loaded = true;
 }
 const onMineTab = () => current === 'browse' && browseTab() === 'mine';
-// 换来源：首页 / 分类 / 搜索。之前读过的直接显示，没读过的去读
+// 换来源：首页 / 分类 / 搜索 / 频道 / 合集。之前读过的直接显示，没读过的去读
 function setView(view) {
+  // 首页、分类、搜索是最上面一层：从这里点进去的频道、合集才有「返回」
+  if (view.kind !== 'channel' && view.kind !== 'playlist') homeUI.stack = [];
   homeUI.view = view;
   homeUI.moreEnd = false; homeUI.moreMsg = '';
   cancelPrefetch();
   S.settings.browseTab = 'mine'; save();
   render();
+  // 已经读过的列表刚才整个画出来了：记下画到第几个。不然上一个来源还没读完的那一轮读完时，会把视频重复接在后面
+  homeUI.shown = viewItems() ? viewItems().length : -1;
   $('#main').scrollTop = 0;
-  if (view.kind !== 'home' || !(homeUI.data && homeUI.data.signedIn)) { if (view.kind === 'search' || !viewItems()) homeRefresh(true); }
+  // 频道、合集：上次读的（10 分钟以内）先直接显示；更早的重新读，看看有没有新发布的
+  const f = viewFeed();
+  const stale = (view.kind === 'channel' || view.kind === 'playlist') && viewItems() && Date.now() - ((f && f.at) || 0) > 10 * 60000;
+  if (view.kind !== 'home' || !(homeUI.data && homeUI.data.signedIn)) { if (view.kind === 'search' || stale || !viewItems()) homeRefresh(true); }
   else prefetchTop();
+}
+// 点进下一层（频道、合集）：记下现在这一层和滑到的位置，「返回」一层层回去
+function pushView(view) {
+  const st = homeUI.stack;
+  st.push({ view: homeUI.view, top: onMineTab() ? ($('#main') || {}).scrollTop || 0 : 0 });
+  if (st.length > 12) st.splice(0, st.length - 12);
+  if (current !== 'browse') go('browse');
+  setView(view);
+}
+// 点视频下面的频道名 / 头像：打开这个频道（它最新发布的视频）
+function openChannel(cu, name) {
+  if (!cu) return;
+  if (homeUI.view.kind === 'channel' && homeUI.view.cu === cu && onMineTab()) return;
+  pushView({ kind: 'channel', cu, ch: name || '' });
+}
+// 频道页上的「视频 / 合集」：换着看，不算一层（「返回」还是回到点进频道之前的地方）
+function setChanTab(tab) {
+  const v = homeUI.view;
+  if (v.kind !== 'channel' || (v.tab || '') === (tab || '')) return;
+  setView(Object.assign({}, v, { tab: tab || '' }));
+}
+// 点频道「合集」里的一个合集：打开它，按合集里的顺序显示里面的视频
+function openPlaylist(p, title, fv) {
+  if (!p) return;
+  const v = homeUI.view;
+  pushView({ kind: 'playlist', pl: p, title: title || '', fv: fv || '', cu: v.kind === 'channel' ? v.cu : '', ch: v.kind === 'channel' ? chanName(v) : '' });
+}
+// 返回上一层（「‹ 返回」或 Esc）：之前读过的列表不用重新读，还回到原来滑到的位置
+function goBack() {
+  const b = homeUI.stack.pop() || { view: { kind: 'home' }, top: 0 };
+  setView(b.view);
+  if (b.top && viewItems()) { const m = $('#main'); if (m) m.scrollTop = b.top; }
+}
+// 某个频道读到过的信息（名字、头像、订阅数）：「视频」「合集」哪边读到的都行
+function chanInfo(cu) {
+  const f = [homeUI.feed].concat(Object.values(homeUI.cache)).find(x => x && x.src && x.src.cu === cu && x.chInfo && x.chInfo.name);
+  return (f && f.chInfo) || {};
+}
+const safeDecode = t => { try { return decodeURIComponent(t); } catch (e) { return t; } };
+const chanName = v => chanInfo(v.cu).name || v.ch || safeDecode(String(v.cu || '').replace(/^\/(@|channel\/|c\/|user\/)/, ''));
+// 「返回」按钮上写着回到哪里
+function backName() {
+  const st = homeUI.stack, b = st.length ? st[st.length - 1].view : { kind: 'home' };
+  return b.kind === 'search' ? L('搜索结果', 'Results') : b.kind === 'chip' ? chipText(b.chip)
+    : b.kind === 'channel' ? chanName(b) : b.kind === 'playlist' ? (b.title || L('合集', 'Playlist')) : L('我的首页', 'Home');
+}
+// 「1130」「万」→ 11.3M（英文界面显示订阅数用）
+function cnCount(n, u) {
+  const x = parseFloat(String(n).replace(/,/g, '')) * (u === '万' ? 1e4 : u === '亿' ? 1e8 : 1);
+  if (!isFinite(x)) return n + (u || '');
+  const f = (v, s) => `${(Math.round(v * 10) / 10).toString()}${s}`;
+  return x >= 1e9 ? f(x / 1e9, 'B') : x >= 1e6 ? f(x / 1e6, 'M') : x >= 1e3 ? f(x / 1e3, 'K') : String(Math.round(x));
+}
+// 频道页最上面：返回、头像、频道名、@名字和订阅数（读到频道页以后才有，之前先用卡片上的频道名），下面是「视频 / 合集」
+function chanHeadHtml() {
+  const v = homeUI.view, info = chanInfo(v.cu), name = chanName(v);
+  const av = ((name.match(/[A-Za-z]/) || [name.charAt(0) || '·'])[0]).toUpperCase();
+  // 「1130万位订阅者、4562 个视频」：中文界面用 · 分开；英文界面换成英文
+  let meta = (info.meta || '').replace(/、/g, ' · ');
+  if (EN()) meta = meta.replace(/([\d.,]+)\s*([万亿]?)\s*位订阅者/, (m, n, u) => `${cnCount(n, u)} subscribers`).replace(/([\d,]+)\s*个视频/, '$1 videos');
+  const tabs = [['', '视频', 'Videos'], ['pl', '合集', 'Playlists']], cur = v.tab || '';
+  return `<div class="ych">
+      <button class="lp-back" id="chBack" title="${L('返回（Esc）', 'Back (Esc)')}">${ic('left', 18, 1.8)}<span>${esc(backName())}</span></button>
+      <span class="ych-av" aria-hidden="true"><i>${esc(av)}</i>${info.avatar ? `<img src="${esc(info.avatar.replace(/=s\d+(-|$)/, '=s176$1'))}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}</span>
+      <span class="ych-tx"><b>${esc(name)}</b><span>${esc([info.handle, meta].filter(Boolean).join(' · ') || L('最新发布的视频', 'Latest videos'))}</span></span>
+      <a class="link ych-yt" href="https://www.youtube.com${esc(v.cu)}${cur ? '/playlists' : ''}" target="_blank" rel="noopener">${L('在 YouTube 打开 ›', 'Open on YouTube ›')}</a>
+    </div>
+    <div class="yc-bar ych-tabs" role="tablist">${tabs.map(([t, zh, en]) => `<button class="yc ${cur === t ? 'on' : ''}" role="tab" aria-selected="${cur === t}" data-ct="${t}">${L(zh, en)}</button>`).join('')}</div>`;
+}
+// 「6 个视频」「9,951次观看」：英文界面换成英文
+const plCountText = t => (EN() ? String(t || '').replace(/([\d,]+)\s*个视频/, '$1 videos').replace(/([\d,]+)\s*节课/, '$1 lessons').replace(/([\d.,]+)\s*([万亿]?)\s*次观看/, (m, x, u) => `${cnCount(x, u)} views`) : String(t || ''));
+// 合集页最上面：返回、封面、合集名、是谁的、几个视频
+function plHeadHtml() {
+  const v = homeUI.view, f = viewFeed(), info = (f && f.plInfo) || {};
+  const title = info.title || v.title || L('合集', 'Playlist');
+  const its = (f && f.items) || [], fv = v.fv || (its[0] && its[0].v) || '';
+  const line = [info.owner || v.ch, info.course ? L('课程', 'Course') : '', plCountText(info.n), plCountText(info.views)].filter(Boolean).join(' · ');
+  return `<div class="ych ypl">
+      <button class="lp-back" id="chBack" title="${L('返回（Esc）', 'Back (Esc)')}">${ic('left', 18, 1.8)}<span>${esc(backName())}</span></button>
+      <span class="ypl-th" aria-hidden="true">${ic('plist', 24)}${fv ? `<img src="https://i.ytimg.com/vi/${esc(fv)}/mqdefault.jpg" alt="" onerror="this.remove()">` : ''}</span>
+      <span class="ych-tx"><b>${esc(title)}</b><span>${esc(line || L('合集里的视频', 'Videos in this playlist'))}</span></span>
+      <a class="link ych-yt" href="https://www.youtube.com/playlist?list=${esc(v.pl)}" target="_blank" rel="noopener">${L('在 YouTube 打开 ›', 'Open on YouTube ›')}</a>
+    </div>`;
 }
 // 后台读一次（more = 往下滑到底，接着加载更多）。YouTube 窗口开着的时候读不了（同一个资料夹不能同时开两个浏览器）
 async function homeRefresh(manual, more = false) {
@@ -898,7 +1349,7 @@ async function homeRefresh(manual, more = false) {
   // 分类在分类栏里的位置也一起发过去：YouTube 的界面语言变了、名字对不上时按位置找
   const chips = (homeUI.data && homeUI.data.chipList) || [], ci = s.chip ? chips.indexOf(s.chip) : -1;
   const qs = [more ? 'more=1' : '', EN() ? 'lang=en' : '', s.chip ? 'chip64=' + encodeURIComponent(b64(s.chip)) : '', ci >= 0 ? `ci=${ci}&ct=${chips.length}` : '',
-    s.q ? 'q64=' + encodeURIComponent(b64(s.q)) : ''].filter(Boolean).join('&');
+    s.q ? 'q64=' + encodeURIComponent(b64(s.q)) : '', s.q && updKey() ? 'upd=' + updKey() : '', s.cu ? 'cu64=' + encodeURIComponent(b64(s.cu)) : '', s.tab ? 'tab=pl' : '', s.pl ? 'pl=' + encodeURIComponent(s.pl) : ''].filter(Boolean).join('&');
   let res = 'error';
   try { res = (await (await fetch('/__home/refresh' + (qs ? '?' + qs : ''), { method: 'POST', headers: { 'X-EC': '1' } })).json()).result; } catch (e) { res = 'error'; }
   if (res === 'started' || res === 'running') {
@@ -974,7 +1425,9 @@ function paintHomeItems(final) {
 // 顶上那条「正在读取……」和「刷新」按钮：只改这两处，不重画页面
 function busyHtml() {
   const v = homeUI.view;
-  const doing = v.kind === 'search' ? L(`正在搜索「${esc(v.q)}」`, `Searching "${esc(v.q)}"`) : v.kind === 'chip' ? L(`正在读取「${esc(v.chip)}」分类`, `Loading "${esc(chipText(v.chip))}"`) : L('正在后台读取你的 YouTube 主页', 'Loading your YouTube home feed in the background');
+  const doing = v.kind === 'search' ? L(`正在搜索「${esc(v.q)}」`, `Searching "${esc(v.q)}"`)
+    : v.kind === 'channel' ? (v.tab === 'pl' ? L(`正在读取「${esc(chanName(v))}」的合集`, `Loading playlists from ${esc(chanName(v))}`) : L(`正在读取「${esc(chanName(v) || '这个频道')}」的最新视频`, `Loading the latest videos from ${esc(chanName(v) || 'this channel')}`))
+    : v.kind === 'playlist' ? L(`正在读取合集「${esc(v.title || '')}」里的视频`, `Loading the videos in "${esc(v.title || 'this playlist')}"`) : v.kind === 'chip' ? L(`正在读取「${esc(v.chip)}」分类`, `Loading "${esc(chipText(v.chip))}"`) : L('正在后台读取你的 YouTube 主页', 'Loading your YouTube home feed in the background');
   return `<div class="yh-busy"><span>${ic('clock', 14)}${doing}${L('（不会打开窗口），先出来的几个马上就显示……', ' (no window opens); the first ones show up in a few seconds…')}</span><i></i></div>`;
 }
 const showBusy = () => homeUI.refreshing && ((homeUI.mode !== 'more' && homeUI.shown < 0) || homeUI.queued);
@@ -990,12 +1443,109 @@ function paintHomeBusy() {
   if (hr) hr.disabled = homeUI.refreshing;
 }
 function hhmm(ts) { const d = new Date(ts); return `${mdText(d)} ${pad(d.getHours())}:${pad(d.getMinutes())}`; }
-const homeList = items => (S.settings.homeAll ? items : items.filter(it => isEnTitle(it.title)));
+// 列表里不显示没法精听的视频：读列表时就查过、没有英文字幕的（it.cc：'none' 没有字幕，比如游戏实况、音乐 / 'other' 说的不是英语），
+// 以及点开或后台准备时才发现没有字幕的（S.noTx）。「只看英文」和「全部」都一样
+const hasTx = it => !S.noTx[it.v] && it.cc !== 'none' && it.cc !== 'other';
+// 看过的视频不在首页和分类里出现：在软件里打开过精听页的（历史记录里有；在历史记录里删掉那一条，它就又能出现），
+// 以及在 YouTube 上看过的（缩略图下面有红色进度条，读列表时记在 it.w 里）。搜索结果照常显示，方便找回看过的视频；
+// 合集按合集里的顺序全部显示（看过的也在，方便接着往下看）
+function watchedYt() {
+  const s = new Set();
+  for (const h of Object.values(S.history || {})) { const y = h && ytIdOf(h); if (y) s.add(y); }
+  return s;
+}
+const isWatched = (it, seen) => (it.w || 0) > 0 || seen.has(it.v);
+const hideWatched = () => homeUI.view.kind !== 'search' && homeUI.view.kind !== 'playlist';
+// 发布时间筛选（参考 YouTube 搜索的「上传日期」、B 站的「发布时间」）：不限 / 一天内 / 一周内 / 一个月内 / 一年内。
+// 搜索：直接让 YouTube 按发布时间搜（结果又多又准）；首页和分类：看每个视频下面写的「3 天前」「2 weeks ago」来筛
+const UPD = [['', '不限', 'Any time'], ['day', '一天内', 'Past 24 hours'], ['week', '一周内', 'Past week'], ['month', '一个月内', 'Past month'], ['year', '一年内', 'Past year']];
+const UPD_DAYS = { day: 1, week: 7, month: 30, year: 365 };
+const updKey = () => (UPD_DAYS[S.settings.upd] ? S.settings.upd : '');
+const updName = k => { const o = UPD.find(x => x[0] === k) || UPD[0]; return L(o[1], o[2]); };
+// 「3 天前」「2 weeks ago」→ 过了几天；看不出来就是 null。按字面算：「7 天前」算一周内、「1 个月前」算一个月内（和 YouTube 自己的筛选一样）
+const AGE_UNIT = { 秒: 1 / 86400, 分钟: 1 / 1440, 分鐘: 1 / 1440, 小时: 1 / 24, 小時: 1 / 24, 天: 1, 周: 7, 週: 7, 星期: 7, 个月: 30, 個月: 30, 月: 30, 年: 365,
+  second: 1 / 86400, minute: 1 / 1440, hour: 1 / 24, day: 1, week: 7, month: 30, year: 365 };
+function ageDays(it) {
+  for (const t of it.info || []) {
+    const m = String(t).match(/(\d+)\s*(秒|分钟|分鐘|小时|小時|天|周|週|星期|个月|個月|月|年)前/) || String(t).match(/(\d+)\s*(second|minute|hour|day|week|month|year)s?\s+ago/i);
+    if (m) return +m[1] * AGE_UNIT[m[2].toLowerCase()];
+  }
+  return null;
+}
+const inUpd = (it, k) => { if (!k) return true; const a = ageDays(it); return a != null && a <= UPD_DAYS[k]; };
+// 首页和分类按发布时间筛；搜索结果 YouTube 已经按发布时间搜好了；频道页本来就是最新的在前、合集按合集的顺序，不筛（菜单也不显示）
+const listUpd = () => (['search', 'channel', 'playlist'].includes(homeUI.view.kind) ? '' : updKey());
+// 现在看的是频道的「合集」页（列表里是一个个合集，不是视频）
+const isTiles = () => homeUI.view.kind === 'channel' && homeUI.view.tab === 'pl';
+function homeList(items) {
+  if (isTiles()) return items;   // 合集：都显示（不按字幕、看没看过筛）
+  const seen = hideWatched() ? watchedYt() : null, k = listUpd();
+  return (S.settings.homeAll ? items : items.filter(it => isEnTitle(it.title))).filter(it => hasTx(it) && inUpd(it, k) && !(seen && isWatched(it, seen)));
+}
 function homeCountText() {
-  const items = viewItems() || [], d = viewData(), v = homeUI.view;
-  const what = v.kind === 'search' ? L(`「${v.q}」的搜索结果`, `Results for "${v.q}"`) : v.kind === 'chip' ? L(`「${v.chip}」`, `"${chipText(v.chip)}"`) : L('我的首页', 'My home feed');
+  const all = viewItems() || [], d = viewData(), v = homeUI.view, k = listUpd();
+  if (isTiles()) return `${L(`「${chanName(v)}」的合集`, `Playlists from ${chanName(v)}`)} · ${L(`共 ${all.length} 个`, `${all.length} in total`)}${d && d.at ? ` · ${L('更新于', 'updated')} ${hhmm(d.at)}` : ''}`;
+  const tx = all.filter(hasTx), noTx = all.length - tx.length, inR = k ? tx.filter(it => inUpd(it, k)) : tx;
+  const seen = hideWatched() ? watchedYt() : null;
+  const items = seen ? inR.filter(it => !isWatched(it, seen)) : inR, nSeen = inR.length - items.length;
+  const chName = v.kind === 'channel' ? chanName(v) : '', plName = v.kind === 'playlist' ? ((d && d.plInfo && d.plInfo.title) || v.title || '') : '';
+  const what = v.kind === 'search' ? L(`「${v.q}」的搜索结果`, `Results for "${v.q}"`) : v.kind === 'channel' ? L(`「${chName}」最新发布的`, `Latest from ${chName}`)
+    : v.kind === 'playlist' ? L(`合集「${plName}」`, `Playlist "${plName}"`)
+    : v.kind === 'chip' ? L(`「${v.chip}」`, `"${chipText(v.chip)}"`) : L('我的首页', 'My home feed');
+  const range = v.kind !== 'channel' && updKey() ? L(` · ${updName(updKey())}发布的`, ` · ${updName(updKey()).toLowerCase()}`) : '';
   const en = items.filter(it => isEnTitle(it.title)).length;
-  return `${what} · ${L(`英文视频 ${en} 个 / 共 ${items.length} 个`, `${en} in English of ${items.length}`)}${d && d.at ? ` · ${L('更新于', 'updated')} ${hhmm(d.at)}` : ''}`;
+  const hid = [nSeen && L(`${nSeen} 个看过的`, `${nSeen} watched`), noTx && L(`${noTx} 个没有英文字幕的`, `${noTx} without English subtitles`)].filter(Boolean);
+  return `${what}${range} · ${L(`英文视频 ${en} 个 / 共 ${items.length} 个`, `${en} in English of ${items.length}`)}${hid.length ? L(` · 已隐藏 ${hid.join('、')}`, ` · hidden: ${hid.join(', ')}`) : ''}${d && d.at ? ` · ${L('更新于', 'updated')} ${hhmm(d.at)}` : ''}`;
+}
+// 「发布时间」下拉菜单：按钮上写着现在选的范围，点开选
+function updMenuHtml() {
+  const k = updKey();
+  return `<span class="dd" id="hUpd"><button class="chip dd-b ${k ? 'act' : ''}" aria-haspopup="menu" aria-expanded="false">${ic('calendar', 14)}${L('发布时间', 'Upload date')}${k ? `<b>${updName(k)}</b>` : ''}${ic('chevDown', 14)}</button>
+      <span class="dd-m" role="menu" hidden>${UPD.map(([key]) => `<button role="menuitemradio" aria-checked="${key === k}" data-upd="${key}" class="${key === k ? 'on' : ''}">${ic('check', 14, 1.8)}${updName(key)}</button>`).join('')}</span></span>`;
+}
+function bindUpdMenu() {
+  const dd = $('#hUpd');
+  if (!dd) return;
+  const b = dd.querySelector('.dd-b'), m = dd.querySelector('.dd-m');
+  const outside = e => { if (!dd.contains(e.target)) close(); };
+  const close = () => { m.hidden = true; b.setAttribute('aria-expanded', 'false'); document.removeEventListener('mousedown', outside, true); };
+  b.onclick = () => {
+    if (!m.hidden) return close();
+    m.hidden = false; b.setAttribute('aria-expanded', 'true');
+    document.addEventListener('mousedown', outside, true);
+    (m.querySelector('.on') || m.querySelector('button')).focus();
+  };
+  dd.onkeydown = e => {
+    if (e.key === 'Escape') { e.stopPropagation(); close(); b.focus(); }
+    else if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && !m.hidden) {
+      e.preventDefault();
+      const xs = $$('button', m), i = xs.indexOf(document.activeElement);
+      xs[(i + (e.key === 'ArrowDown' ? 1 : xs.length - 1)) % xs.length].focus();
+    }
+  };
+  $$('[data-upd]', m).forEach(x => x.onclick = () => { close(); setUpd(x.dataset.upd); });
+}
+// 换了发布时间：搜索就按新的范围重新搜；首页和分类直接筛，不够的话接着往下加载
+function setUpd(k) {
+  if ((k || '') === updKey()) return;
+  S.settings.upd = k || ''; save();
+  homeUI.moreEnd = false; homeUI.moreMsg = '';
+  render();
+  if (homeUI.view.kind === 'search') homeRefresh(true);
+  else setTimeout(checkMore, 300);
+}
+// 刚发现某个视频没法精听（后台准备时、或者点开以后才知道）：把它从列表里拿掉（收藏夹和历史记录里的不动）
+function dropNoTxCards() {
+  if (current !== 'browse' || !['mine', 'today'].includes(browseTab())) return;
+  let n = 0;
+  $$('.yb-grid .yv[data-yv]').forEach(b => {
+    const v = findVid(b.dataset.yv), y = v && ytIdOf(v);
+    if (y && S.noTx[y]) { b.remove(); n++; }
+  });
+  if (!n) return;
+  const h = $('#hCount');
+  if (h) h.textContent = homeCountText();
+  setTimeout(checkMore, 200);   // 列表变短了：不够的话接着往下加载
 }
 // 列表最下面那一行：正在加载更多 / 没有更多了 / 往下滑加载更多
 function paintMore() {
@@ -1003,8 +1553,8 @@ function paintMore() {
   if (!m) return;
   const loading = homeUI.refreshing && (homeUI.mode === 'more' || homeUI.shown >= 0);
   m.classList.toggle('busy', loading);
-  m.innerHTML = loading ? `<i></i><span>${L('正在加载更多视频（不会打开窗口），读到就接在下面……', 'Loading more videos in the background (no window opens); they appear below as they come…')}</span>`
-    : `<span>${homeUI.moreMsg ? esc(homeUI.moreMsg) : homeUI.moreEnd ? L('暂时没有更多了。可以点上面的「刷新」换一批。', 'No more for now. Click Refresh above for a new batch.') : L('往下滑会自动加载更多', 'Scroll down to load more')}</span>`;
+  m.innerHTML = loading ? `<i></i><span>${isTiles() ? L('正在加载更多合集（不会打开窗口），读到就接在下面……', 'Loading more playlists in the background (no window opens); they appear below as they come…') : L('正在加载更多视频（不会打开窗口），读到就接在下面……', 'Loading more videos in the background (no window opens); they appear below as they come…')}</span>`
+    : `<span>${homeUI.moreMsg ? esc(homeUI.moreMsg) : homeUI.moreEnd ? (listEnded() ? L('全部都在这里了', "That's all of them") : L('暂时没有更多了。可以点上面的「刷新」换一批。', 'No more for now. Click Refresh above for a new batch.')) : L('往下滑会自动加载更多', 'Scroll down to load more')}</span>`;
 }
 // 点封面进入精听。主页上的视频第一次点开时存进「我添加的」，精听进度才能保存
 // 鼠标在封面上停一下：多半要点它了，先在后台取它的字幕。排着队还没开始的预先准备让开，它排到下一个
@@ -1017,7 +1567,7 @@ function hoverPrefetch(id) {
 }
 // 列表出来以后：先在后台准备最前面两个英文视频的字幕（点进去就不用等）。正在取别的就不加
 function prefetchTop() {
-  if (location.protocol === 'file:' || !onMineTab() || document.visibilityState !== 'visible') return;
+  if (location.protocol === 'file:' || !onMineTab() || document.visibilityState !== 'visible' || isTiles()) return;
   if (Object.values(listenUI.fx).some(f => FX_LIVE.includes(f.state))) return;
   let n = 0;
   for (const it of homeList(viewItems() || []).slice(0, 4)) {
@@ -1044,12 +1594,23 @@ function bindYv(root) {
     b.onmouseleave = () => clearTimeout(t);
   });
   root.querySelectorAll('[data-yv]').forEach(b => b.onclick = e => {
+    const chl = e.target.closest('[data-ch]');
+    if (chl) {
+      // 点的是头像或频道名：打开这个频道，不打开视频
+      e.stopPropagation();
+      b.blur();
+      openChannel(chl.dataset.ch, chl.dataset.chn || '');
+      return;
+    }
     const v = findVid(b.dataset.yv);
     if (!v) return;
+    const lx = e.target.closest('[data-lvx]');
+    if (lx) { e.stopPropagation(); b.blur(); localRemove(lx.dataset.lvx, ''); return; }
     const fav = e.target.closest('[data-vfav]');
     if (fav) {
       // 点的是封面上的收藏按钮：只收藏，不打开
       e.stopPropagation();
+      b.blur();   // 收藏完不留在这张卡片上：不然之后按空格 / 回车，会把这个视频打开
       const on = toggleSavedVideo(v);
       fav.classList.toggle('on', on);
       fav.title = on ? L('取消收藏', 'Remove from Saved') : L('收藏视频', 'Save video');
@@ -1059,6 +1620,8 @@ function bindYv(root) {
     if (!allVideos().some(x => x.id === v.id)) S.videos.push(v);
     S.listen.cur = v.id; listenUI.show = false; go('listen');
   });
+  // 频道「合集」页上的合集：点开看里面的视频
+  root.querySelectorAll('[data-yp]').forEach(b => b.onclick = () => { b.blur(); openPlaylist(b.dataset.yp, b.dataset.ypt || '', b.dataset.fv || ''); });
 }
 // 新加载的视频接在列表后面（不重画整个页面，已经看到的位置不会跳）
 function appendHome(prev) {
@@ -1068,7 +1631,7 @@ function appendHome(prev) {
     const em = grid.querySelector('.empty');
     if (em) em.remove();
     const start = grid.querySelectorAll('.yv').length;
-    grid.insertAdjacentHTML('beforeend', add.map((it, i) => ytCard(homeVid(it), start + i, true)).join(''));
+    grid.insertAdjacentHTML('beforeend', add.map((it, i) => listCard(it, start + i)).join(''));
     bindYv(grid);
   }
   const h = $('#hCount');
@@ -1078,9 +1641,15 @@ function appendHome(prev) {
   setTimeout(checkMore, 400);
 }
 // 滑到离底部还有一段距离时就开始加载，等滑到底差不多就好了
+// 合集、频道已经读到底了（小服务器说没有更多了）：不用再往下加载
+function listEnded() {
+  const d = viewData();
+  return !!(d && d.ended && !d.partial && (homeUI.view.kind === 'playlist' || homeUI.view.kind === 'channel'));
+}
 function checkMore() {
   const m = $('#hMore');
   if (!m || !onMineTab() || homeUI.refreshing || homeUI.moreEnd || homeUI.moreMsg || !viewItems()) return;
+  if (listEnded()) { homeUI.moreEnd = true; paintMore(); return; }
   if (m.getBoundingClientRect().top < window.innerHeight + 1400) homeRefresh(false, true);
 }
 // 顶上的搜索栏（两栏都有）：搜的是 YouTube，结果显示在「我的 YouTube 主页」那一栏
@@ -1103,7 +1672,7 @@ function mineHtml() {
   if (!homeUI.loaded) return `<div class="empty">${L('正在读取……', 'Loading…')}</div>`;
   const d = homeUI.data, busy = homeUI.refreshing, v = homeUI.view;
   const wait = showBusy() ? busyHtml() : '';
-  if (v.kind !== 'search' && (!d || !d.signedIn)) {
+  if (!['search', 'channel', 'playlist'].includes(v.kind) && (!d || !d.signedIn)) {
     return wait + `<section class="panel yh-connect">
       <h2>${L('连接你的 YouTube', 'Connect your YouTube')}</h2>
       <p>${L('连接以后，这里会显示你 YouTube 首页上的视频，点进去一样可以一句一句精听。（不连接也可以直接用上面的搜索。）', 'Once connected, the videos from your YouTube home page show up here, and you can listen to any of them sentence by sentence. (You can also use the search above without connecting.)')}</p>
@@ -1116,20 +1685,31 @@ function mineHtml() {
       ${d && d.at ? `<p class="hint" style="margin:14px 0 0">${L(`上次检查（${hhmm(d.at)}）：还没有登录 YouTube。`, `Last checked ${hhmm(d.at)}: not signed in to YouTube yet.`)}</p>` : ''}
     </section>`;
   }
-  const chips = d && d.signedIn ? chipBarHtml() : '';
+  // 频道页、合集页：上面是频道 / 合集的名字和「返回」，不放分类栏
+  const chips = v.kind === 'channel' ? chanHeadHtml() : v.kind === 'playlist' ? plHeadHtml() : d && d.signedIn ? chipBarHtml() : '';
   const items = viewItems();
   if (!items) return chips + wait + (busy ? '' : `<div class="empty">${L('还没有读取，点「刷新」试试', 'Nothing loaded yet. Try Refresh.')}</div>`) + `<div class="yh-acts" style="justify-content:center"><button class="btn sm" id="hRefresh" ${busy ? 'disabled' : ''}>${ic('rotate', 14)}${L('刷新', 'Refresh')}</button></div>`;
   const list = homeList(items);
   const head = `<div class="yh-head">
       <span class="muted" id="hCount">${homeCountText()}</span>
-      <span class="yh-acts"><button class="chip ${S.settings.homeAll ? '' : 'on'}" data-ha="en">${L('只看英文', 'English only')}</button><button class="chip ${S.settings.homeAll ? 'on' : ''}" data-ha="all">${L('全部', 'All')}</button>
+      <span class="yh-acts">${v.kind === 'channel' || v.kind === 'playlist' ? '' : updMenuHtml()}${isTiles() ? '' : `<button class="chip ${S.settings.homeAll ? '' : 'on'}" data-ha="en">${L('只看英文', 'English only')}</button><button class="chip ${S.settings.homeAll ? 'on' : ''}" data-ha="all">${L('全部', 'All')}</button>`}
       <button class="btn sm" id="hRefresh" ${busy ? 'disabled' : ''}>${ic('rotate', 14)}${L('刷新', 'Refresh')}</button></span></div>`;
+  const k = listUpd(), langOk = it => hasTx(it) && (S.settings.homeAll || isEnTitle(it.title));
   const empty = !items.length
-    ? (v.kind === 'search' ? L('没有搜到视频，换个关键词试试（英文关键词效果更好）。', 'No videos found. Try other keywords (English keywords work best).')
+    ? (v.kind === 'search' ? (updKey() ? L(`没有搜到${updName(updKey())}发布的视频。可以换个关键词，或者把「发布时间」放宽一点。`, `No videos from the ${updName(updKey()).toLowerCase()} found. Try other keywords, or widen the upload date.`) : L('没有搜到视频，换个关键词试试（英文关键词效果更好）。', 'No videos found. Try other keywords (English keywords work best).'))
       : v.kind === 'chip' ? L('这个分类暂时没有视频，过一会儿再刷新试试。', 'No videos in this category right now. Try refreshing in a while.')
+      : isTiles() ? L('这个频道还没有公开的合集。', 'This channel has no public playlists yet.')
+      : v.kind === 'channel' ? L('这个频道的「视频」里暂时没有读到视频（可能只发了 Shorts 或直播）。可以点上面的「在 YouTube 打开」看看。', 'No videos found on this channel\'s Videos tab (it may only post Shorts or live streams). Try "Open on YouTube" above.')
+      : v.kind === 'playlist' ? L('这个合集里没有读到视频。可以点上面的「在 YouTube 打开」看看。', 'No videos found in this playlist. Try "Open on YouTube" above.')
       : L('你的 YouTube 首页现在没有推荐视频。如果 YouTube 关掉了「观看记录」，首页会是空的；多看几个视频以后再刷新试试。', 'Your YouTube home page has no recommendations right now. If watch history is turned off on YouTube, the home page stays empty; watch a few videos and refresh again.'))
-    : L('暂时没有英文标题的视频，可以点「全部」看看，或者往下滑加载更多。', 'No videos with English titles yet. Click All to see everything, or scroll down to load more.');
-  return chips + wait + head + `<div class="yb-grid">${list.map((it, i) => ytCard(homeVid(it), i, true)).join('') || `<div class="empty">${empty}</div>`}</div>
+    : k && !items.some(it => langOk(it) && inUpd(it, k))
+      ? L(`这一批里没有${updName(k)}发布的视频。往下滑会接着加载更多，也可以换个时间范围。`, `Nothing from the ${updName(k).toLowerCase()} in this batch. Scroll down to load more, or pick another time range.`)
+    : v.kind === 'playlist' && !items.some(langOk)
+      ? L('这个合集里读到的视频暂时都没法精听（没有英文字幕，或者不是英文标题，可以点「全部」看看）。往下滑会接着加载。', 'None of the videos loaded from this playlist can be used for listening yet (no English subtitles, or not English titles; try All). Scroll down to load more.')
+    : items.some(langOk)
+      ? L('这一批视频你都看过了。往下滑加载更多，或者点「刷新」换一批。', "You've watched all of these. Scroll down to load more, or click Refresh for a new batch.")
+      : L('暂时没有英文标题的视频，可以点「全部」看看，或者往下滑加载更多。', 'No videos with English titles yet. Click All to see everything, or scroll down to load more.');
+  return chips + wait + head + `<div class="yb-grid">${list.map((it, i) => listCard(it, i)).join('') || `<div class="empty">${empty}</div>`}</div>
     <div class="yh-more" id="hMore"></div>`;
 }
 // 封面先用高清图；这个视频没有高清图（YouTube 会给一张 120 宽的灰图）就换成普通清晰度，并记住，下次直接用普通的
@@ -1142,29 +1722,51 @@ window.thumbFix = (img, err) => {
     img.src = img.src.replace(/(maxres|sd)default/, 'hqdefault');
   } else if (err) img.style.visibility = 'hidden';
 };
-function ytCard(v, i, fromHome) {
+// 列表里的一张卡片：一个视频（合集里的视频左上角写着第几个），或者（频道的「合集」页）一个合集
+const listCard = (it, i) => (it.p && !it.v ? plCard(it) : ytCard(homeVid(it), i, true, homeUI.view.kind === 'playlist' ? it.ix : 0));
+// 一个合集：封面用它的第一个视频，叠着两层表示是一组视频，右下角写几个视频；点开看里面的视频
+function plCard(it) {
+  const fv = it.fv || '', hd = fv && !noHdThumb.has(fv);
+  const img = fv ? `<img src="https://i.ytimg.com/vi/${esc(fv)}/${hd ? 'sddefault' : 'hqdefault'}.jpg" alt="" loading="lazy" decoding="async" ${hd ? 'onload="thumbFix(this)"' : 'data-fb="1"'} onerror="thumbFix(this, 1)">` : '';
+  const n = plCountText(it.n);
+  return `<button class="yv yp" data-yp="${esc(it.p)}" data-ypt="${esc(it.title)}" data-fv="${esc(fv)}">
+    <span class="yv-th">${img}
+      ${n ? `<span class="yp-n">${ic('plist', 14, 1.8)}${esc(n)}</span>` : ''}
+      <span class="yv-play">${ic('plist', 26, 1.6)}<b>${L('查看合集', 'Open playlist')}</b></span>
+    </span>
+    <span class="yv-info"><span class="yv-tx">
+      <span class="yv-t">${esc(it.title)}</span>
+      <span class="yv-ch">${it.course ? L('课程', 'Course') : L('合集', 'Playlist')}${n ? ` · ${esc(n)}` : ''}</span>
+    </span></span></button>`;
+}
+function ytCard(v, i, fromHome, ix) {
   const li = S.listen.v[v.id], yid = ytIdOf(v), c = catOf(v.cat), cs = cardStatus(v);
   const dur = durOf(v), date = dateOf(v), ch = chanOf(v);
   const far = li ? Math.min(li.sents.length, farOf(li) + 1) : 0, pct = li && li.sents.length ? Math.round(far / li.sents.length * 100) : 0;
   const av = ((ch.match(/[A-Za-z]/) || [ch.charAt(0) || '·'])[0]).toUpperCase();
+  // 知道频道地址的（YouTube 主页、分类、搜索里的视频）：头像和频道名可以点，打开这个频道。已经在这个频道里就不用了
+  const cu = v.cu && ch && !(onMineTab() && homeUI.view.kind === 'channel' && homeUI.view.cu === v.cu) ? v.cu : '';
+  const chA = cu ? ` data-ch="${esc(cu)}" data-chn="${esc(ch)}" title="${esc(L(`看看「${ch}」的其他视频`, `More from ${ch}`))}"` : '';
   const img = yid
     ? (noHdThumb.has(yid)
       ? `<img src="https://i.ytimg.com/vi/${yid}/hqdefault.jpg" alt="" data-fb="1" loading="lazy" decoding="async" onerror="thumbFix(this, 1)">`
       : `<img src="https://i.ytimg.com/vi/${yid}/sddefault.jpg" alt="" loading="lazy" decoding="async" onload="thumbFix(this)" onerror="thumbFix(this, 1)">`)
-    : `<img src="${esc(photo(i))}" alt="" onerror="this.style.visibility='hidden'">`;
+    : isLocal(v) ? localImg(v.id) : `<img src="${esc(photo(i))}" alt="" onerror="this.style.visibility='hidden'">`;
   return `<button class="yv" data-yv="${esc(v.id)}" title="${esc(EN() ? v.whyEn || '' : v.why || '')}">
     <span class="yv-th">${img}
       ${i === 0 && !v.custom && !fromHome ? `<span class="yv-rec">${L('推荐先听', 'Start here')}</span>` : ''}
+      ${ix ? `<span class="yv-ix">${ix}</span>` : ''}
       ${dur ? `<span class="yv-dur">${dur}</span>` : ''}
       ${far > 0 ? `<span class="yv-pg"><i style="width:${pct}%"></i></span>` : ''}
+      ${isLocal(v) && (localItem(v.id) || {}).group === '' && browseTab() === 'local' && current === 'browse' ? `<span class="yv-fav lv-x" data-lvx="${esc(v.id)}" role="button" tabindex="-1" title="${L('从软件里移除（不删原视频）', 'Remove from the app (the file itself stays)')}">${ic('x', 16)}</span>` : ''}
       <span class="yv-play">${ic('headphones', 26, 1.6)}<b>${L('开始精听', 'Start listening')}</b></span>
       <span class="yv-fav ${S.savedVideos[v.id] ? 'on' : ''}" data-vfav role="button" tabindex="-1" title="${S.savedVideos[v.id] ? L('取消收藏', 'Remove from Saved') : L('收藏视频', 'Save video')}">${ic('bookmark', 17)}</span>
     </span>
     <span class="yv-info">
-      <span class="yv-av">${esc(av)}</span>
+      <span class="yv-av"${chA}>${esc(av)}</span>
       <span class="yv-tx">
         <span class="yv-t">${esc(v.title)}</span>
-        <span class="yv-ch">${esc(ch)}${date ? ` · ${esc(dateText(date))}` : ''}</span>
+        <span class="yv-ch">${cu ? `<span class="yv-cl"${chA}>${esc(ch)}</span>` : esc(ch)}${date ? ` · ${esc(dateText(date))}` : ''}</span>
         ${c || knownAccents(v) ? `<span class="yv-a">${c ? `<span class="tag">${esc(L(c.name, c.en || c.name))}</span> ` : ''}${knownAccents(v)}</span>` : ''}
         <span class="lv-s yv-s">${esc(cs.text)}</span>
       </span>
@@ -1371,18 +1973,24 @@ const Views = {
     html() {
       // 顶上不放风景横幅：一打开就是搜索栏（像 YouTube 首页）
       const head = '';
-      const all = todayVids(), cats = liveCats(), tab = browseTab();
+      const all = todayVids().filter(v => !S.noTx[ytIdOf(v)]), cats = liveCats(), tab = browseTab();   // 没法精听的视频不显示
       // 上面两栏：今天的 5 个视频 / 我的 YouTube 主页
       // 四栏：「我的 YouTube 主页」「推荐视频」（每天换的那 5 个）「学习时间」（自动记录的学习时间）「历史记录」（看过的视频）
       const tabs = `<div class="yb-tabs" role="tablist">
           <button role="tab" class="${tab === 'mine' ? 'on' : ''}" data-bt="mine">${L('我的 YouTube 主页', 'My YouTube')}</button>
+          ${localUI.on ? `<button role="tab" class="${tab === 'local' ? 'on' : ''}" data-bt="local">${L('我的视频', 'My videos')}</button>` : ''}
+          ${bbcOn() ? `<button role="tab" class="${tab === 'bbc' ? 'on' : ''}" data-bt="bbc">${L('BBC 6 分钟英语', 'BBC 6 Minute English')}</button>` : ''}
           <button role="tab" class="${tab === 'today' ? 'on' : ''}" data-bt="today">${WEEKLY.fixed ? L('精选视频', 'Picks') : L('推荐视频', 'Daily picks')}</button>
           <button role="tab" class="${tab === 'study' ? 'on' : ''}" data-bt="study">${L('学习时间', 'Study time')}</button>
           <button role="tab" class="${tab === 'history' ? 'on' : ''}" data-bt="history">${L('历史记录', 'History')}</button>
           <button role="tab" class="${tab === 'saved' ? 'on' : ''}" data-bt="saved">${L('收藏', 'Saved')}${(() => { const n = Object.keys(S.saved).length + Object.keys(S.savedVideos).length; return n ? `<span class="yb-n">${n}</span>` : ''; })()}</button>
+          <button role="tab" class="${tab === 'words' ? 'on' : ''}" data-bt="words">${L('背单词', 'Words')}${(() => { const n = vocabCounts().due; return n ? `<span class="yb-n" title="${L('现在该复习的词', 'Words due for review now')}">${n}</span>` : ''; })()}</button>
           <button role="tab" class="yb-set ${tab === 'settings' ? 'on' : ''}" data-bt="settings">${ic('sliders', 16)}${L('设置', 'Settings')}</button></div>`;
       if (tab === 'settings') return head + `<div class="page wide yb">${searchBarHtml()}${tabs}${settingsHtml()}</div>`;
+      if (tab === 'words') return head + `<div class="page wide yb">${searchBarHtml()}${tabs}${wordsHtml()}</div>`;
       if (tab === 'saved') return head + `<div class="page wide yb">${searchBarHtml()}${tabs}${savedHtml()}</div>`;
+      if (tab === 'local') return head + `<div class="page wide yb">${searchBarHtml()}${tabs}${localHtml()}</div>`;
+      if (tab === 'bbc') return head + `<div class="page wide yb">${searchBarHtml()}${tabs}${bbcHtml()}</div>`;
       if (tab === 'mine') return head + `<div class="page wide yb">${searchBarHtml()}${tabs}${mineHtml()}</div>`;
       if (tab === 'study') return head + `<div class="page wide yb">${searchBarHtml()}${tabs}${studyHtml()}</div>`;
       if (tab === 'history') return head + `<div class="page wide yb">${searchBarHtml()}${tabs}${historyHtml()}</div>`;
@@ -1397,11 +2005,13 @@ const Views = {
     },
     mount() {
       $$('[data-bt]').forEach(b => b.onclick = () => {
+        if (b.dataset.bt !== 'words' && vocabUI.sess && vocabUI.sess.stage === 'done') vocabUI.sess = null;   // 背完一组的小结看过了
         S.settings.browseTab = b.dataset.bt; save(); render();
         if (b.dataset.bt === 'mine' && !homeUI.loaded) homeLoad().then(() => { if (onMineTab()) render(); });
       });
       $$('[data-bc]').forEach(b => b.onclick = () => { browseUI.cat = b.dataset.bc; render(); });
       $$('[data-ha]').forEach(b => b.onclick = () => { S.settings.homeAll = b.dataset.ha === 'all'; save(); render(); });
+      bindUpdMenu();
       // 搜索：回车或点放大镜；× 清除（回到我的首页）
       const sf = $('#ySearch'), sq = $('#ySq'), sx = $('#ySx');
       if (sf) {
@@ -1424,6 +2034,9 @@ const Views = {
       const cb = $('.yc-bar .yc.on'), bar = $('.yc-bar');
       if (cb && bar && (cb.offsetLeft + cb.offsetWidth > bar.scrollLeft + bar.clientWidth || cb.offsetLeft < bar.scrollLeft)) bar.scrollLeft = Math.max(0, cb.offsetLeft - 40);
       bindYv($('#main'));
+      const cb2 = $('#chBack');
+      if (cb2) cb2.onclick = goBack;
+      $$('[data-ct]').forEach(b => b.onclick = () => setChanTab(b.dataset.ct));   // 频道页上的「视频 / 合集」
       const hc = $('#hConnect');
       if (hc) hc.onclick = () => { homeUI.waitLogin = true; openYouTube('https://www.youtube.com/'); toast(L('YouTube 窗口打开后，在右上角点「登录」；登录好把窗口关掉就行', 'When the YouTube window opens, click "Sign in" at the top right, then close the window once you are signed in')); };
       const hr = $('#hRefresh');
@@ -1432,6 +2045,9 @@ const Views = {
       mountHistory();
       mountSettings();
       mountSaved();
+      mountWords();
+      mountLocal();
+      mountBbc();
       paintFetch();
       paintMore();
       paintStudy();
@@ -1456,8 +2072,9 @@ const Views = {
           <div class="lp-bt"><b title="${esc(v.title)}">${esc(v.title)}</b>
             <span>${esc([chanOf(v), dur && L(`时长 ${dur}`, dur), date && (v.home ? dateText(date) : L(`${date}发布`, `Published ${dateText(date)}`))].filter(Boolean).join(' · '))}<span class="lp-ba">${knownAccents(v)}</span></span></div>
           <button class="lp-fav ${S.savedVideos[v.id] ? 'on' : ''}" id="lFav">${ic('bookmark', 15)}${S.savedVideos[v.id] ? L('已收藏', 'Saved') : L('收藏视频', 'Save video')}</button>
-          <a class="link" id="lOpen" href="${esc(watchUrl(v, cur ? cur.s : null))}" target="_blank" rel="noopener">${L('在 YouTube 打开 ›', 'Open on YouTube ›')}</a>
+          ${isLocal(v) ? '' : `<a class="link" id="lOpen" href="${esc(watchUrl(v, cur ? cur.s : null))}" target="_blank" rel="noopener">${L('在 YouTube 打开 ›', 'Open on YouTube ›')}</a>`}
         </div>` : `<div class="lp-bar"><div class="lp-bt"><b>${esc(v.title)}</b></div><a class="link" id="lOpen" href="${esc(watchUrl(v, cur ? cur.s : null))}" target="_blank" rel="noopener">${L('在 YouTube 打开 ›', 'Open on YouTube ›')}</a></div>`;
+      if (isLocal(v) && (!it || localNotReady(v.id))) return head + `<div class="page wide">${picker}${localPrepHtml()}</div>`;   // 我的视频，还没准备好
       // 字幕还在准备（YouTube 视频、没说过没有字幕）：先把播放器放出来，可以先看；字幕到了直接接上（不重新加载播放器）
       const wait = !it && canAutoFetch(v) && !S.noTx[ytIdOf(v)];
       listenUI.waitingFor = wait ? v.id : null;
@@ -1478,11 +2095,12 @@ const Views = {
         <section class="panel">${manualHtml()}</section></div>`;
       return head + `<div class="page wide">${picker}
         <section class="panel">
-          <div class="lp-top">
-            <div class="lp-frame"><div id="ytHost"></div>${ytIdOf(v) ? `<img class="lp-poster" id="lPoster" src="https://i.ytimg.com/vi/${ytIdOf(v)}/maxresdefault.jpg" alt="" onload="thumbFix(this)" onerror="thumbFix(this, 1)">` : ''}<div class="lp-shield" id="lShield" title="${L('点画面：暂停 / 继续', 'Click the video: pause / continue')}"></div><div class="lp-msg" id="lMsg" hidden></div></div>
+          <div class="lp-top" style="${lpSizeStyle()}">
+            <div class="lp-frame"><div id="ytHost"></div>${isLocal(v) ? `<div class="lp-cover" id="lCover" hidden></div><div class="lp-poster" id="lPoster">${localImg(v.id)}</div>` : ''}${ytIdOf(v) ? `<img class="lp-poster" id="lPoster" src="https://i.ytimg.com/vi/${ytIdOf(v)}/maxresdefault.jpg" alt="" onload="thumbFix(this)" onerror="thumbFix(this, 1)">` : ''}<div class="lp-shield" id="lShield" title="${L('点画面：暂停 / 继续', 'Click the video: pause / continue')}"></div><div class="lp-msg" id="lMsg" hidden></div></div>
+            <div class="lp-split" id="lSplit" role="separator" aria-orientation="vertical" title="${L('左右拖动：调节视频大小（双击恢复默认）', 'Drag left or right to resize the video (double-click to reset)')}"><i></i></div>
             <div class="lp-card" id="lCard">${wait ? waitCardHtml() : ''}</div>
           </div>
-          <p class="hint" style="margin:18px 0 0">${L('每读完一句会自动停下，点「继续」再往下读（直接点视频画面也一样）。快捷键：空格 继续 · ↑ 再播放一遍 · ↓ 显示 / 隐藏字幕 · ← → 上一句 / 下一句。如果视频开头先放广告，等广告放完再点「继续」。', 'The video stops after each sentence; click Continue to go on (clicking the video works too). Shortcuts: Space continue · ↑ replay · ↓ show / hide subtitles · ← → previous / next sentence. If the video starts with an ad, wait until it ends, then click Continue.')}</p>
+          <p class="hint" style="margin:18px 0 0">${isLocal(v) ? L('每读完一句会自动停下，点「继续」再往下听（直接点视频画面也一样）。快捷键：空格 继续 · ↑ 再播放一遍 · ↓ 显示 / 隐藏字幕 · ← → 上一句 / 下一句。', 'The video stops after each sentence; click Continue to go on (clicking the video works too). Shortcuts: Space continue · ↑ replay · ↓ show / hide subtitles · ← → previous / next sentence.') + (it && it.band ? L('画面里原来印着的字幕已经自动遮住，想对照着看就点「显示画面字幕」。', ' The subtitles printed in the picture are covered; click "Show picture subtitles" if you want to see them.') : '') : L('每读完一句会自动停下，点「继续」再往下读（直接点视频画面也一样）。快捷键：空格 继续 · ↑ 再播放一遍 · ↓ 显示 / 隐藏字幕 · ← → 上一句 / 下一句。如果视频开头先放广告，等广告放完再点「继续」。', 'The video stops after each sentence; click Continue to go on (clicking the video works too). Shortcuts: Space continue · ↑ replay · ↓ show / hide subtitles · ← → previous / next sentence. If the video starts with an ad, wait until it ends, then click Continue.')}</p>
           <div class="lp-claude" data-need-tx ${wait ? 'hidden' : ''}>
             <div><b>${L('精听完了？', 'Finished listening?')}</b><span>${L('点按钮会打开 Claude 的 Chat，视频和文稿都已经填好，按回车就能聊这个视频：聊内容、回答 Claude 的提问、学里面值得学的表达，也可以用语音聊。', "The button opens a Claude chat with the video and transcript already filled in. Press Enter to talk about the video: its content, Claude's questions, and the expressions worth learning. Voice chat works too.")}</span>
               <span class="lp-chat">${claudeChatId()
@@ -1494,7 +2112,7 @@ const Views = {
         <section class="panel">
           <div class="sec-h"><h2>${L('全部句子', 'All sentences')}</h2><span class="muted">${L('还没听到的句子先模糊显示，点一下就跳到那一句', "Sentences you haven't reached yet are blurred; click one to jump to it")}</span></div>
           <div class="lp-list" id="lList">${wait ? `<p class="hint lp-list-wait">${L('字幕准备好以后，所有句子会出现在这里。', 'All sentences appear here once the subtitles are ready.')}</p>` : ''}</div>
-          <div class="actions" data-need-tx ${wait ? 'hidden' : ''}><button class="btn sm" id="lRedo">${ic('edit', 15)}${L('重新粘贴转录稿', 'Paste the transcript again')}</button><button class="btn sm plain" id="lReset">${L('清空这个视频的精听进度', 'Reset progress for this video')}</button></div>
+          <div class="actions" data-need-tx ${wait ? 'hidden' : ''}>${isLocal(v) ? '' : `<button class="btn sm" id="lRedo">${ic('edit', 15)}${L('重新粘贴转录稿', 'Paste the transcript again')}</button>`}<button class="btn sm plain" id="lReset">${L('清空这个视频的精听进度', 'Reset progress for this video')}</button></div>
         </section>
         ${wait ? `<section class="panel" id="lManual">${manualHtml()}</section>` : ''}
       </div>`;
@@ -1509,6 +2127,7 @@ const Views = {
         lf.innerHTML = ic('bookmark', 15) + (on ? L('已收藏', 'Saved') : L('收藏视频', 'Save video'));
       };
       recordHistory(listenVideo());   // 记进历史记录
+      if ($('#lvPrep')) { localOpen(listenVideo()); return; }   // 我的视频，还没准备好：显示准备进度
       const itOpen = S.listen.v[listenVideo().id];
       if (itOpen && itOpen.pre) { delete itOpen.pre; delete itOpen.preAt; save(); }   // 打开过了：不再算「预先准备、没打开过」
       const sel = $('#lVid');
@@ -1520,7 +2139,7 @@ const Views = {
         if (!raw.trim()) { toast(L('先把转录稿粘贴到框里哦', 'Paste the transcript into the box first')); return; }
         const r = parseTranscript(raw);
         if (r.sents.length < 2) { toast(L('没认出句子，检查一下复制的内容是不是完整', 'No sentences found. Check that you copied the whole transcript')); return; }
-        S.listen.v[v.id] = { sents: r.sents, timed: r.timed, auto: r.auto, pos: 0, known: {}, hard: {}, added: dayKey(), ver: SPLIT_VER };
+        S.listen.v[v.id] = { sents: r.sents, timed: r.timed, auto: r.auto, prec: r.prec, pos: 0, known: {}, hard: {}, added: dayKey(), ver: SPLIT_VER };
         S.listen.cur = v.id;
         listenUI.show = false;
         save(); render();
@@ -1538,7 +2157,10 @@ const Views = {
       } else if (needsFetch(v0)) {
         // 选中的视频还没有文稿：排到最前面先取（已经在取的不会重来；没取到的不自动重试，可以点「重新获取」）
         const f0 = listenUI.fx[ytIdOf(v0)];
-        if (S.listen.v[v0.id] && !f0) toast(L('正在后台重新取一次文稿，看看有没有更准确的人工字幕，几秒就好', 'Fetching the transcript again in the background to look for more accurate human subtitles; a few seconds'));
+        const old0 = S.listen.v[v0.id];
+        if (old0 && !f0) toast((old0.ver || 1) >= 3
+          ? L('正在后台更新这个视频每句话的时间，停顿会更准，几秒就好', 'Updating the sentence timings in the background so each pause lands in the right place; a few seconds')
+          : L('正在后台重新取一次文稿，看看有没有更准确的人工字幕，几秒就好', 'Fetching the transcript again in the background to look for more accurate human subtitles; a few seconds'));
         if (!S.listen.v[v0.id]) checkInbox();
         requestFetch(v0, 'front');
       }
@@ -1577,6 +2199,7 @@ const Views = {
       }, 250);
       // 视频画面上盖了一层透明的板：鼠标移上去 YouTube 不会弹出自己的按钮。点画面：在放就暂停；
       // 一句读完停下的就「继续」到下一句；句子中间暂停的就从停下的地方接着放
+      mountSplit();
       const shield = $('#lShield');
       if (shield) shield.onclick = () => {
         const it2 = S.listen.v[listenVideo().id];
@@ -1604,7 +2227,7 @@ const Views = {
       };
       const cc = $('#lChatClear');
       if (cc) cc.onclick = () => { S.settings.claudeChat = ''; save(); render(); toast(L('已改回：每次新建一个对话', 'Switched back: a new chat each time')); };
-      $('#lRedo').onclick = () => {
+      if ($('#lRedo')) $('#lRedo').onclick = () => {
         if (!confirm(L('重新粘贴转录稿，会清空这个视频的精听进度。确定吗？', 'Pasting the transcript again clears your progress for this video. Continue?'))) return;
         delete S.listen.v[listenVideo().id]; save(); render();
       };
@@ -2111,17 +2734,578 @@ function toggleCountdown() {
   }, 1000);
 }
 
+/* ---------- 我的视频：放在你自己电脑里的视频 ----------
+   小服务 localvid.py（由 launch.ps1 在第一次用到时启动）负责：列出你添加的文件夹里的视频、把视频放给这里听、
+   在后台把新视频准备好（听写、认画面里的字幕、转成能播放的格式）。全部在本机，不上传。
+   视频编号是 lv- 加 12 位（按文件名和大小算的，视频挪了地方进度还在）。
+   localUI.list = { items: [{ id, show, ep, file, group 文件夹, dur, state: new / queued / running / ready / failed, pct, step, n 句数, band 画面字幕的位置 }], folders, busy } */
+const isLocal = v => !!v && /^lv-[0-9a-f]{12}$/.test(v.id || '');
+const localUI = { on: S.settings.localOn === true, api: null, starting: null, list: null, down: false, timer: null, tok: 0, adding: false, sig: '' };
+const localItem = id => (localUI.list && localUI.list.items.find(x => x.id === id)) || null;
+const localNotReady = id => { const x = localItem(id); return !!x && x.state !== 'ready'; };
+const coverOn = () => S.settings.localCover !== false;
+const baseName = p => String(p || '').split(/[\\/]/).filter(Boolean).pop() || '';
+// 列表里的一个视频 → 软件里的视频（听过的就用存着的那个）
+function localVid(id) {
+  const x = localItem(id);
+  if (!x) return null;
+  return { id, title: [x.show, x.ep].filter(Boolean).join(' '), url: '', ch: x.ep ? x.show : baseName(x.group) || L('我的视频', 'My videos'), dur: x.dur ? fmtT(x.dur) : '', when: '', meta: '', why: '', custom: true, home: true, cat: null, accent: ['unk'] };
+}
+function localUrl(path, q) {
+  const a = localUI.api;
+  return a ? `http://127.0.0.1:${a.port}/${path}?${new URLSearchParams(Object.assign({ k: a.token }, q))}` : '';
+}
+// 封面：小服务还没开的时候先空着，开了再补上（paintLocalImgs）
+const localImg = id => { const x = localItem(id), u = localUI.api && (!x || x.thumb) ? localUrl('thumb', { id, t: x ? x.thumb : 0 }) : ''; return `<img data-lvi="${esc(id)}" ${u ? `src="${esc(u)}"` : 'style="visibility:hidden"'} alt="" decoding="async" onload="this.style.visibility=''" onerror="this.style.visibility='hidden'">`; };
+function paintLocalImgs() {
+  $$('img[data-lvi]').forEach(m => {
+    const x = localItem(m.dataset.lvi);
+    const u = localUI.api && (!x || x.thumb) ? localUrl('thumb', { id: m.dataset.lvi, t: x ? x.thumb : 0 }) : '';
+    if (u && m.src !== u) m.src = u;
+  });
+}
+// 打开软件时：看看这台电脑有没有准备视频用的工具；没有（比如 Mac 版）就不显示这一栏
+async function localProbe() {
+  if (location.protocol === 'file:') return;
+  let ok = false;
+  try { const r = await fetch('/__local', { headers: { 'X-EC': '1' }, cache: 'no-store' }); ok = r.ok && !!(await r.json()).ok; } catch (e) { ok = false; }
+  if (ok !== localUI.on) { localUI.on = ok; S.settings.localOn = ok; save(); if (current === 'browse') render(); }
+  // 听过自己的视频：历史记录、收藏里要显示封面，先把小服务开好
+  if (ok && (S.videos || []).some(isLocal)) localList().then(paintLocalImgs);
+}
+async function localApi(fresh) {
+  if (localUI.api && !fresh) return localUI.api;
+  if (!localUI.starting) {
+    localUI.starting = (async () => {
+      try { const r = await fetch('/__local', { method: 'POST', headers: { 'X-EC': '1' } }); const d = r.ok ? await r.json() : null; localUI.api = d && d.ok ? d : null; }
+      catch (e) { localUI.api = null; }
+      localUI.starting = null;
+      return localUI.api;
+    })();
+  }
+  return localUI.starting;
+}
+async function localCall(path, q, post) {
+  for (let i = 0; i < 2; i++) {
+    const a = await localApi(i > 0);
+    if (!a) return null;
+    try {
+      const r = await fetch(localUrl(path, q), { method: post ? 'POST' : 'GET', cache: 'no-store' });
+      if (r.status === 403) continue;   // 小服务重新开过、口令换了：再要一次
+      return r.ok ? await r.json() : null;
+    } catch (e) { if (path === 'add') return null; }
+  }
+  return null;
+}
+async function localList() {
+  const d = await localCall('list');
+  localUI.down = !d;
+  if (d) localUI.list = d;
+  return d;
+}
+function localWhy(x) {
+  if (x.why === 'novideo') return L('这个文件打不开，可能不是视频或者没下载完整。', 'This file could not be opened. It may not be a video, or the download is incomplete.');
+  if (x.why === 'memory' || x.why === 'crash') return L('电脑的内存不够用了。关掉一些占内存的软件，再试一次。', 'The computer ran out of memory. Close some other programs and try again.');
+  if (x.why === 'gone') return L('找不到原来的视频文件了，可能被挪走或删掉了。', 'The original file is missing. It may have been moved or deleted.');
+  return L('这次没准备好。可以再试一次。', 'That did not work this time. Please try again.');
+}
+function localStatus(v) {
+  const x = localItem(v.id);
+  if (!x) return { text: localUI.list ? L('找不到原来的视频文件了', 'The original file is missing') : '', pct: null };
+  if (x.state === 'ready') return { text: x.n ? L(`${x.n} 句 · 还没开始`, `${x.n} sentences · not started`) : L('没有听到英文', 'No English speech found'), pct: null };
+  if (x.state === 'running') return { text: L(`正在准备 ${x.pct}%`, `Preparing ${x.pct}%`) + (x.eta ? L(` · 大约还要 ${etaText(x.eta)}`, ` · about ${etaText(x.eta)} left`) : ''), pct: x.pct };
+  if (x.state === 'queued') return { text: L('排队准备中', 'Queued'), pct: 0 };
+  if (x.state === 'failed') return { text: L('没准备好，点开看看', 'Not ready · open to check'), pct: null };
+  return { text: L('还没准备 · 点开就开始准备', 'Not prepared yet · open to start'), pct: null };
+}
+const etaText = s => (s < 60 ? L('不到 1 分钟', 'under a minute') : L(`${Math.ceil(s / 60)} 分钟`, `${Math.ceil(s / 60)} min`));
+
+/* 「我的视频」那一栏 */
+function localHtml() {
+  const d = localUI.list;
+  if (!d) return localUI.down
+    ? `<section class="panel"><div class="empty">${L('「我的视频」没有启动成功。关掉软件，再从桌面图标打开试试。', '"My videos" did not start. Close the app and open it again from its desktop icon.')}</div></section>`
+    : `<div class="empty">${L('正在读取……', 'Loading…')}</div>`;
+  const add = `<div class="lv-acts"><button class="btn sm" data-lva="folder">${ic('folder', 15)}${L('添加文件夹', 'Add a folder')}</button><button class="btn sm" data-lva="files">${ic('video', 15)}${L('添加视频', 'Add videos')}</button></div>`;
+  if (!d.items.length && !d.folders.length) return `<section class="panel lv-none"><h2>${L('用自己电脑里的视频练精听', 'Practise with your own videos')}</h2>
+      <p>${L('选一个放视频的文件夹，里面的视频会出现在这里。第一次打开一个视频要先准备一会儿（20 多分钟的视频大约 5 分钟）：听写英文、认出画面里的字幕、分成一句一句。全部在你的电脑上完成，不会上传，也不会改动原视频。', 'Choose a folder and its videos appear here. The first time you open a video it needs some time to prepare (about 5 minutes for a 20-minute video): transcribing the English, reading any subtitles in the picture and splitting it into sentences. Everything happens on your computer; nothing is uploaded and your files are not changed.')}</p>${add}</section>`;
+  const gs = d.folders.map(f => ({ g: f, items: d.items.filter(x => x.group === f) }));
+  const own = d.items.filter(x => x.group === '');
+  if (own.length) gs.push({ g: '', items: own });
+  const ready = d.items.filter(x => x.state === 'ready').length;
+  return `<div class="yh-head"><span class="muted">${L(`${d.items.length} 个视频，${ready} 个已经准备好 · 往文件夹里放新视频，会自动出现在这里`, `${d.items.length} video${d.items.length === 1 ? '' : 's'}, ${ready} ready · new files in these folders show up here by themselves`)}</span>${add}</div>
+    ${gs.map(({ g, items }) => {
+    const todo = items.filter(x => x.state === 'new' || x.state === 'failed').length;
+    return `<section class="lv-g"><div class="lv-gh"><h3 title="${esc(g)}">${g ? esc(baseName(g)) : L('单独添加的视频', 'Added one by one')}</h3>
+        ${todo ? `<button class="btn sm" data-lvp="${esc(g)}">${L(`全部准备好（${todo} 个）`, `Prepare all (${todo})`)}</button>` : ''}
+        ${g ? `<button class="btn sm plain" data-lvr="${esc(g)}">${L('移除这个文件夹', 'Remove this folder')}</button>` : ''}</div>
+      <div class="yb-grid">${items.map((x, i) => ytCard(findVid(x.id), i, true)).join('') || `<div class="empty">${L('这个文件夹里没有找到视频', 'No videos found in this folder')}</div>`}</div></section>`;
+  }).join('')}`;
+}
+const localSig = () => JSON.stringify(localUI.list && [localUI.list.folders, localUI.list.items.map(x => [x.id, x.state, x.dur, x.thumb, x.n, x.group])]);
+function mountLocal() {
+  if (browseTab() !== 'local') return;
+  localUI.sig = localSig();
+  const gone = () => current !== 'browse' || browseTab() !== 'local';
+  const tick = async () => {
+    const was = localUI.down;
+    const d = await localList();
+    if (gone()) return;
+    if (localSig() !== localUI.sig || localUI.down !== was) {
+      // 有视频准备好了 / 多了新视频：重画这一栏，停在原来的位置
+      const m = $('#main'), y = m ? m.scrollTop : 0;
+      render();
+      if (m) m.scrollTop = y;
+      return;
+    }
+    paintFetch();
+    if (d) localUI.timer = setTimeout(tick, d.busy || d.peeking ? 1200 : 8000);
+  };
+  clearTimeout(localUI.timer);
+  localUI.timer = setTimeout(tick, localUI.list ? 600 : 0);
+  $$('[data-lva]').forEach(b => b.onclick = async () => {
+    if (localUI.adding) return;
+    localUI.adding = true;
+    toast(L('选择窗口正在打开……', 'Opening the picker…'));
+    const r = await localCall('add', { kind: b.dataset.lva }, true);
+    localUI.adding = false;
+    if (r && r.n && !r.new) toast(L('这个已经添加过了', 'That is already here'));
+    if (r && r.new) { await localList(); if (!gone()) render(); }
+  });
+  $$('[data-lvp]').forEach(b => b.onclick = async () => { b.disabled = true; await localCall('prep', { group: b.dataset.lvp }, true); await localList(); if (!gone()) render(); });
+  $$('[data-lvr]').forEach(b => b.onclick = () => localRemove('', b.dataset.lvr));
+}
+async function localRemove(id, group) {
+  const x = id && localItem(id), name = x ? [x.show, x.ep].filter(Boolean).join(' ') : baseName(group);
+  if (!confirm(L(`从软件里移除「${name}」吗？\n你的原视频不会动，听过的进度也还在；软件准备好的副本会删掉，以后加回来要重新准备。`, `Remove "${name}" from the app?\nYour original files and your progress stay. The prepared copy is deleted, so adding it back means preparing it again.`))) return;
+  await localCall('remove', id ? { id } : { group }, true);
+  await localList();
+  if (current === 'browse') render();
+}
+
+/* 「BBC 6 分钟英语」那一栏
+   节目列表：BBC 学习英语网站上「6 Minute English」的公开页面（小服务器 /__web 代读，3 小时内不重复读；软件里也记一份，打开就有）。
+   点开一集：在 YouTube 公开搜索页里找 BBC Learning English 频道上传的同一集（按标题、简介和上传时间来对），
+   找到了就和别的 YouTube 视频一样一句一句精听；对上的结果记在 S.bbc 里，下次直接打开。
+   2026 年 9 月 17 日那一集开始是真人出镜的视频版，更早的是配画面的音频节目。 */
+const BBC_KEY = 'ec-bbc-list', BBC_CH = 'BBC Learning English', BBC_VIDEO_FROM = '260917', BBC_PAGE = 48;
+const bbcUI = { list: null, at: 0, loading: false, err: false, chip: 'all', shown: BBC_PAGE, opening: null };
+try { const d = JSON.parse(localStorage.getItem(BBC_KEY) || 'null'); if (d && Array.isArray(d.items) && d.items.length) { bbcUI.list = d.items; bbcUI.at = d.at || 0; } } catch (e) { /* 没记过 */ }
+const bbcOn = () => location.protocol !== 'file:';
+const bbcImg = pid => (/^\w{6,12}$/.test(pid || '') ? `https://ichef.bbci.co.uk/images/ic/624xn/${pid}.jpg` : '');
+const bbcVideo = x => x.ep >= BBC_VIDEO_FROM;
+const bbcDate = x => { const d = new Date(x.day); return isNaN(d) ? '' : EN() ? `${d.getUTCDate()} ${MON[d.getUTCMonth()]} ${d.getUTCFullYear()}` : `${d.getUTCFullYear()} 年 ${d.getUTCMonth() + 1} 月 ${d.getUTCDate()} 日`; };
+// 小服务器代读网页：第一次问它开始读（202），隔一会儿再问，读好了给内容
+async function webGet(what, q, fresh, until) {
+  const p = new URLSearchParams(Object.assign({ what }, q ? { q } : {}, fresh ? { fresh: '1' } : {}));
+  for (let i = 0; i < 120; i++) {
+    if (until && Date.now() > until) return null;   // 等得太久了：不等了
+    let r;
+    try { r = await fetch('/__web?' + p, { headers: { 'X-EC': '1' }, cache: 'no-store' }); } catch (e) { return null; }
+    if (r.status === 200) { try { return await r.text(); } catch (e) { return null; } }   // 读到一半断了：当没读到
+    if (r.status !== 202) return null;
+    p.delete('fresh');
+    await new Promise(ok => setTimeout(ok, i < 8 ? 250 : 500));
+  }
+  return null;
+}
+// BBC 的节目列表页 → [{ ep 集号 YYMMDD, t 标题, s 一句话简介, img 图片编号, day 播出日期 }]，新的在前
+function bbcParse(html) {
+  const doc = new DOMParser().parseFromString(html, 'text/html'), seen = new Set(), out = [];
+  const one = s => String(s || '').replace(/\s+/g, ' ').trim();
+  doc.querySelectorAll('h2 a[href*="/6-minute-english_"]').forEach(a => {
+    const m = (a.getAttribute('href') || '').match(/\/6-minute-english_\d{4}\/ep-(\d{6})\/?$/);
+    if (!m || seen.has(m[1])) return;
+    seen.add(m[1]);
+    const ep = m[1], box = a.closest('li, .widget') || a.parentElement;
+    const im = box.querySelector('img[data-pid]'), h3 = box.querySelector('.details h3, h3'), p = box.querySelector('.details p');
+    const dm = one(h3 && h3.textContent).match(/(\d{1,2}) ([A-Za-z]{3})[a-z]* (\d{4})/);
+    const day = (dm && Date.parse(`${dm[2]} ${dm[1]}, ${dm[3]} 12:00:00 GMT`)) || Date.UTC(2000 + +ep.slice(0, 2), +ep.slice(2, 4) - 1, +ep.slice(4, 6), 12);
+    out.push({ ep, t: one(a.textContent), s: one(p && p.textContent), img: im ? im.getAttribute('data-pid') || '' : '', day });
+  });
+  return out.filter(x => x.t).sort((x, y) => y.ep.localeCompare(x.ep));
+}
+async function bbcLoad(fresh, manual) {
+  if (bbcUI.loading) return;
+  bbcUI.loading = true;
+  const html = await webGet('bbc', '', fresh);
+  let items = [];
+  try { items = html ? bbcParse(html) : []; } catch (e) { items = []; }
+  bbcUI.loading = false;
+  if (items.length) {
+    bbcUI.list = items; bbcUI.at = Date.now(); bbcUI.err = false;
+    try { localStorage.setItem(BBC_KEY, JSON.stringify({ at: bbcUI.at, items })); } catch (e) { /* 存不下就下次再读 */ }
+    if (manual) toast(L(`列表已更新，共 ${items.length} 集`, `List updated: ${items.length} episodes`));
+  } else {
+    bbcUI.err = !bbcUI.list;
+    if (manual || bbcUI.list) toast(L('没有读到 BBC 的节目列表，检查一下网络再试', 'Could not load the BBC list. Check the network and try again'));
+  }
+  if (current === 'browse' && browseTab() === 'bbc') { const mm = $('#main'), y = mm ? mm.scrollTop : 0; render(); if (mm) mm.scrollTop = y; }
+}
+// YouTube 搜索页 → [{ v 编号, t 标题, ch 频道, when 多久以前, dur 时长, sn 简介片段 }]
+function ytSearchItems(html) {
+  const m = String(html || '').match(/var ytInitialData = (\{.*?\});<\/script>/s);
+  if (!m) return [];
+  let d;
+  try { d = JSON.parse(m[1]); } catch (e) { return []; }
+  const out = [], txt = o => (o ? o.simpleText || (o.runs || []).map(r => r.text || '').join('') : '');
+  const walk = o => {
+    if (!o || typeof o !== 'object') return;
+    if (Array.isArray(o)) { o.forEach(walk); return; }
+    const v = o.videoRenderer;
+    if (v && v.videoId) out.push({ v: v.videoId, t: txt(v.title), ch: txt(v.ownerText), when: txt(v.publishedTimeText), dur: txt(v.lengthText), sn: (v.detailedMetadataSnippets || []).map(x => txt(x.snippetText)).join(' ') });
+    // YouTube 有时用新的排版（lockupViewModel）列出视频：标题、频道、「3 weeks ago」、时长换了地方
+    const lk = o.lockupViewModel;
+    if (lk && lk.contentType === 'LOCKUP_CONTENT_TYPE_VIDEO' && /^[\w-]{11}$/.test(lk.contentId || '')) {
+      const md = (lk.metadata || {}).lockupMetadataViewModel || {};
+      const rows = (((md.metadata || {}).contentMetadataViewModel || {}).metadataRows || []).map(r => (r.metadataParts || []).map(x => (x.text && x.text.content) || ''));
+      const dur = JSON.stringify(lk.contentImage || {}).match(/"text":"(\d{1,2}:\d\d(?::\d\d)?)"/);
+      if (!out.some(x => x.v === lk.contentId)) out.push({ v: lk.contentId, t: (md.title && md.title.content) || '', ch: (rows[0] || [])[0] || '', when: [].concat(...rows).find(x => /\bago\b/i.test(x)) || '', dur: dur ? dur[1] : '', sn: '' });
+    }
+    for (const k in o) if (k !== 'videoRenderer' && k !== 'lockupViewModel') walk(o[k]);
+  };
+  walk(d);
+  return out;
+}
+// 「3 weeks ago」「2mo ago」→ 大约是多少天以前（一个范围）
+function agoDays(s) {
+  const m = String(s || '').match(/(\d+)\s*(years?|y|months?|mo|weeks?|w|days?|d|hours?|h|minutes?|min|m|seconds?|s)\b/i);
+  if (!m) return null;
+  const n = +m[1], u = m[2].toLowerCase();
+  if (u[0] === 'y') return [n * 365 - 15, (n + 1) * 366 + 15];
+  if (u.startsWith('mo')) return [n * 30 - 6, (n + 1) * 31 + 6];
+  if (u[0] === 'w') return [n * 7 - 2, n * 7 + 9];
+  if (u[0] === 'd') return [n - 1, n + 2];
+  return [-1, 2];
+}
+const BBC_STOP = new Set('a an the is are was were be been being do does did you your we our us i to of in on at for and or but how what why when who which can could would should will have has had ever it its this that with from about there their they them my me more most so not no just than then also into some any much many very really get got 6 minute english'.split(' '));
+const bbcWords = s => new Set(String(s || '').toLowerCase().replace(/[’']/g, '').split(/[^a-z0-9]+/)
+  .filter(w => w && !BBC_STOP.has(w)).map(w => (w.length > 4 ? w.replace(/(?:ing|ed)$/, '').replace(/s$/, '') : w)));
+// 这一集的播出日期：页面上写的、集号里的（两个有时差几天，YouTube 上的发布日期常常和集号一样）
+const bbcDays = x => [x.day, Date.UTC(2000 + +x.ep.slice(0, 2), +x.ep.slice(2, 4) - 1, +x.ep.slice(4, 6), 12)];
+// 搜索结果里可能是这一集的：频道、节目名要对，上传时间要差不多；按标题和简介里对得上的词排先后。
+// sure：标题里的词基本都对上了（YouTube 上的标题和 BBC 的一样），不用再核对
+function bbcRank(x, items) {
+  const ages = bbcDays(x).map(d => (Date.now() - d) / 864e5), lo = Math.min(...ages), hi = Math.max(...ages);
+  const A = bbcWords(`${x.t} ${x.s}`), T = bbcWords(x.t);
+  return items.filter(c => c.ch === BBC_CH && /6 minute english/i.test(c.t)).map(c => {
+    const r = agoDays(c.when), ct = bbcWords(c.t), all = bbcWords(`${c.t} ${c.sn}`);
+    const same = [...T].filter(w => ct.has(w)).length, ts = T.size ? same / T.size : 0, ws = A.size ? [...A].filter(w => all.has(w)).length / A.size : 0;
+    return Object.assign({}, c, { ok: r ? r[0] <= hi + 3 && r[1] >= lo - 21 : null, sure: same >= 2 && ts >= 0.6, sc: ts + ws });
+  }).filter(c => c.ok !== false).sort((a, b) => b.sc - a.sc);
+}
+// YouTube 视频页上的发布日期（UTC 毫秒），读不到是 0
+function ytPublished(html) {
+  const s = String(html || ''), m = s.match(/"(?:publishDate|uploadDate)":"(\d{4}-\d{2}-\d{2})/) || s.match(/itemprop="datePublished" content="(\d{4}-\d{2}-\d{2})/);
+  return m ? Date.parse(`${m[1]}T12:00:00Z`) : 0;
+}
+// 找一集最多花 40 秒（网络慢的时候不会一直卡在「正在找」）；job.dead：你已经改点了别的一集，这一集不用找了
+const BBC_FIND_MS = 40000;
+async function bbcFind(x, job = {}) {
+  const until = Date.now() + BBC_FIND_MS, slow = () => Date.now() >= until;
+  // 1) 先用标题搜，不行再用简介搜
+  const maybe = [];
+  for (const q of [`${x.t} 6 Minute English`, x.s && `${x.s} 6 Minute English BBC`].filter(Boolean)) {
+    if (job.dead) return null;
+    const html = await webGet('yt', q, false, until);
+    if (job.dead) return null;
+    if (html == null) { if (maybe.length) break; return { err: slow() ? 'slow' : 'net' }; }
+    const cs = bbcRank(x, ytSearchItems(html)), sure = cs.find(c => c.sure);
+    if (sure) return { v: sure.v, dur: sure.dur };
+    cs.forEach(c => { if (!maybe.some(y => y.v === c.v)) maybe.push(c); });
+  }
+  // 2) YouTube 上换了个标题：打开最可能的几个视频页，看哪个是 BBC 播出那天（前后 3 天内）发的
+  maybe.sort((a, b) => b.sc - a.sc);
+  let best = null;
+  for (const c of maybe.slice(0, 5)) {
+    if (job.dead || slow()) break;
+    const d = ytPublished(await webGet('watch', c.v, false, until));
+    if (!d) continue;
+    const gap = Math.min(...bbcDays(x).map(t => Math.abs(d - t))) / 864e5;
+    if (gap <= 3 && (!best || gap < best.gap)) best = { v: c.v, dur: c.dur, gap };
+    if (best && best.gap <= 1) break;
+  }
+  if (job.dead) return null;
+  if (!best && slow()) return { err: 'slow' };
+  if (!best) fetch(`/__event?bbcmiss=${x.ep}&cands=${maybe.length}`).catch(() => {});
+  return best && { v: best.v, dur: best.dur };
+}
+// 卡片上显示 / 去掉「正在找这一集的视频……」（页面重画过也能找到现在的卡片）
+function bbcBusy(ep, on) {
+  $$(`[data-bbc="${ep}"]`).forEach(b => {
+    b.classList.toggle('busy', on);
+    const l = b.querySelector('.yv-play b');
+    if (l) l.textContent = on ? L('正在找这一集的视频……', 'Finding the video…') : L('开始精听', 'Start listening');
+  });
+}
+const bbcVid = (x, m) => allVideos().find(y => y.id === m.v) || { id: m.v, title: x.t, url: `https://www.youtube.com/watch?v=${m.v}`, ch: BBC_CH, cu: '', dur: m.dur || '',
+  when: '', meta: [BBC_CH, m.dur].filter(Boolean).join(' · '), why: '', custom: true, home: true, cat: null, accent: ['uk'] };
+async function bbcOpen(ep, btn) {
+  const x = (bbcUI.list || []).find(i => i.ep === ep);
+  if (!x) return;
+  let m = S.bbc[ep];
+  if (!m) {
+    const prev = bbcUI.opening;
+    if (prev && prev.ep === ep) { toast(L('正在找这一集，稍等几秒', 'Finding this episode, a few seconds')); return; }
+    if (prev) { prev.dead = true; bbcBusy(prev.ep, false); }   // 改点了另一集：不再等上一集，马上找这一集
+    const job = { ep, dead: false };
+    bbcUI.opening = job;
+    bbcBusy(ep, true);
+    let r = null;
+    try { r = await bbcFind(x, job); } catch (e) { r = { err: 'net' }; }   // 出了意外也不会一直卡在「正在找」
+    if (job.dead) return;
+    bbcUI.opening = null;
+    bbcBusy(ep, false);
+    if (!r || r.err) {
+      toast(r && r.err === 'slow' ? L('YouTube 这会儿有点慢，还没找到这一集，过一会儿再点一次', 'YouTube is slow right now and the episode was not found yet. Try again in a moment')
+        : r && r.err ? L('连不上 YouTube，检查一下网络再试', 'Could not reach YouTube. Check the network and try again')
+        : L('这一集在 YouTube 上没有找到，换一集试试', 'Could not find this episode on YouTube. Try another one'));
+      return;
+    }
+    m = S.bbc[ep] = r;
+    save();
+    if (current !== 'browse' || browseTab() !== 'bbc') return;   // 找的时候已经去了别的页面：不突然跳走
+  }
+  const v = bbcVid(x, m);
+  if (!allVideos().some(y => y.id === v.id)) S.videos.push(v);
+  S.listen.cur = v.id; listenUI.show = false; go('listen');
+}
+function bbcCard(x) {
+  const m = S.bbc[x.ep], v = m ? bbcVid(x, m) : null, li = v && S.listen.v[v.id];
+  const far = li && li.sents && li.sents.length ? Math.min(li.sents.length, farOf(li) + 1) : 0, pct = far ? Math.round(far / li.sents.length * 100) : 0;
+  const st = v ? cardStatus(v).text : '';
+  const img = bbcImg(x.img);
+  const busy = !!(bbcUI.opening && bbcUI.opening.ep === x.ep);
+  return `<button class="yv${busy ? ' busy' : ''}" data-bbc="${esc(x.ep)}">
+    <span class="yv-th">${img ? `<img src="${esc(img)}" alt="" loading="lazy" decoding="async" onerror="this.style.visibility='hidden'">` : ''}
+      ${bbcVideo(x) ? `<span class="yv-rec">${L('视频版', 'Video')}</span>` : ''}
+      ${m && m.dur ? `<span class="yv-dur">${esc(m.dur)}</span>` : ''}
+      ${far > 0 ? `<span class="yv-pg"><i style="width:${pct}%"></i></span>` : ''}
+      <span class="yv-play">${ic('headphones', 26, 1.6)}<b>${busy ? L('正在找这一集的视频……', 'Finding the video…') : L('开始精听', 'Start listening')}</b></span>
+    </span>
+    <span class="yv-info">
+      <span class="yv-av">B</span>
+      <span class="yv-tx">
+        <span class="yv-t">${esc(x.t)}</span>
+        <span class="yv-ch">${esc(bbcDate(x))}</span>
+        ${x.s ? `<span class="bbc-s">${esc(x.s)}</span>` : ''}
+        ${st ? `<span class="lv-s yv-s">${esc(st)}</span>` : ''}
+      </span>
+    </span></button>`;
+}
+function bbcHtml() {
+  const list = bbcUI.list;
+  if (!list) return bbcUI.err
+    ? `<section class="panel"><div class="empty">${L('没有读到 BBC 的节目列表。检查一下网络，再试一次。', 'Could not load the BBC episode list. Check the network and try again.')}<div class="bbc-more"><button class="btn sm" data-bbcr>${L('再试一次', 'Try again')}</button></div></div></section>`
+    : `<div class="empty">${L('正在读取 BBC 的节目列表……', 'Loading the BBC episode list…')}</div>`;
+  const yr = x => '20' + x.ep.slice(0, 2), years = [...new Set(list.map(yr))], nv = list.filter(bbcVideo).length;
+  const chips = [['all', L('全部', 'All')], ...(nv ? [['video', L(`视频版 ${nv}`, `Video ${nv}`)]] : []), ...years.map(y => [y, y])];
+  if (!chips.some(c => c[0] === bbcUI.chip)) bbcUI.chip = 'all';
+  const sel = bbcUI.chip === 'all' ? list : bbcUI.chip === 'video' ? list.filter(bbcVideo) : list.filter(x => yr(x) === bbcUI.chip);
+  const show = bbcUI.chip === 'all' ? sel.slice(0, bbcUI.shown) : sel;
+  return `<div class="yb-head"><span class="muted">${L(`BBC 学习英语的「6 分钟英语」，共 ${list.length} 集 · 点开一集，和别的视频一样一句一句精听`, `BBC Learning English · 6 Minute English, ${list.length} episodes · open one to practise it sentence by sentence`)}</span>
+      <div class="yb-chips">${chips.map(([k, n]) => `<button class="chip ${bbcUI.chip === k ? 'on' : ''}" data-bbcc="${esc(k)}">${esc(n)}</button>`).join('')}
+        <button class="chip" data-bbcr title="${L('看看有没有新的一集', 'Check for new episodes')}">${ic('rotate', 14)}${L('刷新', 'Refresh')}</button></div></div>
+    <div class="yb-grid">${show.map(bbcCard).join('')}</div>
+    ${show.length < sel.length ? `<div class="bbc-more"><button class="btn sm" data-bbcm>${L(`再显示 ${Math.min(BBC_PAGE, sel.length - show.length)} 集（还有 ${sel.length - show.length} 集）`, `Show ${Math.min(BBC_PAGE, sel.length - show.length)} more (${sel.length - show.length} left)`)}</button></div>` : ''}`;
+}
+function mountBbc() {
+  if (browseTab() !== 'bbc') return;
+  // 第一次打开、或者上次读是 6 个小时以前（可能出了新的一集）：在后台读一遍
+  if (!bbcUI.loading && (!bbcUI.list ? !bbcUI.err : Date.now() - bbcUI.at > 6 * 3600e3)) bbcLoad(false, false);
+  const keep = f => () => { const mm = $('#main'), y = mm ? mm.scrollTop : 0; f(); render(); if (mm) mm.scrollTop = y; };
+  $$('[data-bbcc]').forEach(b => b.onclick = () => { bbcUI.chip = b.dataset.bbcc; bbcUI.shown = BBC_PAGE; render(); });
+  $$('[data-bbcm]').forEach(b => b.onclick = keep(() => { bbcUI.shown += BBC_PAGE; }));
+  $$('[data-bbcr]').forEach(b => b.onclick = () => {
+    if (bbcUI.loading) return;
+    b.disabled = true;
+    if (!bbcUI.list) { bbcUI.err = false; render(); } else toast(L('正在刷新……', 'Refreshing…'));
+    bbcLoad(true, true);
+  });
+  $$('[data-bbc]').forEach(b => b.onclick = () => { b.blur(); bbcOpen(b.dataset.bbc, b); });
+}
+
+/* 打开一个还没准备好的视频：马上开始准备，显示进度；好了就直接进入精听 */
+const localPrepHtml = () => `<section class="panel" id="lvPrep">
+    <div class="sec-h"><h2 id="lvTitle">${L('正在准备这个视频', 'Preparing this video')}</h2><span class="lf-pct" id="lvPct"></span></div>
+    <div class="lf-bar"><i id="lvBar"></i></div>
+    <div class="lf-steps" id="lvSteps"><span data-st="1">${L('听写英文', 'Transcribe')}</span><span data-st="2">${L('看画面、转换格式', 'Read the picture and convert')}</span><span data-st="3">${L('整理句子', 'Split sentences')}</span></div>
+    <p class="lf-text" id="lvText"></p>
+    <p class="hint" id="lvTip" style="margin:10px 0 0">${L('只有第一次要准备，以后打开马上就能听。全部在你的电脑上完成，不会上传。等的时候可以先去听别的视频，这里会在后台继续。', 'This is only needed once. It all happens on your computer and nothing is uploaded. You can go and listen to something else; it carries on in the background.')}</p>
+    <div class="actions" id="lvAct" hidden><button class="btn dark" id="lvRetry">${ic('rotate', 15)}${L('再试一次', 'Try again')}</button></div>
+  </section>`;
+function localOpen(v) {
+  const tok = ++localUI.tok;
+  let asked = false;
+  const gone = () => tok !== localUI.tok || current !== 'listen' || !$('#lvPrep') || listenVideo().id !== v.id;
+  const paint = (pct, step, text, fail) => {
+    $('#lvBar').style.width = pct + '%';
+    $('#lvBar').parentNode.classList.toggle('fail', !!fail);
+    $('#lvPct').textContent = fail ? '' : pct + '%';
+    $('#lvTitle').textContent = fail ? L('这个视频还不能听', 'This video is not ready') : L('正在准备这个视频', 'Preparing this video');
+    $('#lvText').textContent = text;
+    $('#lvTip').hidden = !!fail;
+    $$('#lvSteps [data-st]').forEach(sp => { const n = +sp.dataset.st; sp.className = n < step && step === 3 ? 'done' : n === step || (step && n < 3) ? 'on' : ''; });   // 听写和看画面是同时做的
+    $('#lvAct').hidden = !fail;
+  };
+  const step = async () => {
+    const d = await localList();
+    if (gone()) return;
+    const x = localItem(v.id);
+    if (!d) { paint(0, 0, L('「我的视频」没有启动成功。关掉软件，再从桌面图标打开试试。', '"My videos" did not start. Close the app and open it again from its desktop icon.'), true); return; }
+    if (!x) { paint(0, 0, L('找不到原来的视频文件了，可能被挪走或删掉了。', 'The original file is missing. It may have been moved or deleted.'), true); return; }
+    if (x.state === 'ready') {
+      if (!x.n) { paint(0, 0, L('这个视频里没有听到英文，没法一句一句精听。', "No English speech was found in this video, so it can't be practised sentence by sentence."), true); $('#lvAct').hidden = true; return; }
+      if (await localLoad(v)) { if (!gone()) render(); } else if (!gone()) paint(0, 0, localWhy({}), true);
+      return;
+    }
+    if (x.state === 'failed' && !asked) { paint(0, 0, localWhy(x), true); return; }
+    if ((x.state === 'new' || x.state === 'queued') && !asked) { asked = true; await localCall('prep', { id: v.id }, true); if (gone()) return; }   // 你在等的排到最前面
+    else if (x.state === 'failed') { paint(0, 0, localWhy(x), true); return; }
+    if (x.state === 'running') paint(Math.max(1, x.pct), x.step === 'text' ? 3 : 1,
+      (x.step === 'text' ? L('正在整理成一句一句……', 'Splitting it into sentences…') : L('正在听写英文，同时看画面里的字幕、转成能播放的格式……', 'Transcribing the English while reading the subtitles and converting the video…'))
+      + (x.eta ? L(`大约还要 ${etaText(x.eta)}。`, ` About ${etaText(x.eta)} left.`) : ''));
+    else paint(0, 0, x.ahead > 0 ? L('排队中：正在准备另一个视频，准备完就轮到它。', 'Queued: another video is being prepared; this one is next.') : L('马上开始……', 'Starting…'));
+    setTimeout(() => { if (!gone()) step(); }, 1000);
+  };
+  $('#lvRetry').onclick = async () => { paint(0, 0, L('马上开始……', 'Starting…')); asked = true; await localCall('prep', { id: v.id }, true); if (!gone()) step(); };
+  paint(0, 0, L('正在读取……', 'Loading…'));
+  step();
+}
+// 把准备好的句子拿过来（以前听过的：进度和难句按时间对到新的句子上）
+async function localLoad(v) {
+  const d = await localCall('sub', { id: v.id });
+  if (!d || !Array.isArray(d.sents) || !d.sents.length) return false;
+  const old = S.listen.v[v.id], sents = d.sents;
+  const at = i => (old && old.sents[i] && old.sents[i].s != null ? sentAt(sents, old.sents[i].s) : 0);
+  const remap = m => { const o = {}; for (const i of Object.keys(m || {})) o[at(+i)] = m[i]; return o; };
+  S.listen.v[v.id] = { sents, timed: true, auto: d.from === 'listen', pos: old ? at(old.pos) : 0, known: remap(old && old.known), hard: remap(old && old.hard), added: old ? old.added : dayKey(), ver: SPLIT_VER, band: d.band || null };
+  if (old && old.far != null) S.listen.v[v.id].far = old.far < 0 ? -1 : at(old.far);
+  const have = S.videos.find(x => x.id === v.id);
+  if (have && d.dur) have.dur = fmtT(d.dur);
+  save();
+  return true;
+}
+
+/* 我的视频的播放器：普通的 <video>，包成和 YouTube 播放器一样的几个方法，精听的逻辑就能照用 */
+async function setupLocalPlayer(v, tok) {
+  lMsg(L('正在打开视频……', 'Opening the video…'));
+  const d = await localList();
+  if (tok !== yt.tok || current !== 'listen' || !$('#ytHost')) return;
+  if (!d) { lMsg(L('「我的视频」没有启动成功。关掉软件，再从桌面图标打开试试。', '"My videos" did not start. Close the app and open it again from its desktop icon.'), true); return; }
+  const x = localItem(v.id);
+  if (!x) { lMsg(L('找不到原来的视频文件了，可能被挪走或删掉了。可以先用「慢速朗读」。', 'The original file is missing. It may have been moved or deleted. You can use "Read slowly" for now.')); yt.err = 100; return; }
+  if (x.state !== 'ready') { render(); return; }   // 准备好的副本没有了：重新准备
+  paintLocalImgs();
+  const el = document.createElement('video');
+  let started = false;
+  el.id = 'lVideo';
+  el.playsInline = true;
+  el.preload = 'auto';
+  el.disablePictureInPicture = true;
+  el.tabIndex = -1;
+  el.src = localUrl('video', { id: v.id });
+  $('#ytHost').replaceWith(el);
+  yt.player = {
+    playVideo() { const q = el.play(); if (q) q.catch(() => {}); },
+    pauseVideo() { el.pause(); },
+    seekTo(t) { el.currentTime = t; },
+    getCurrentTime: () => el.currentTime,
+    getDuration: () => (isFinite(el.duration) ? el.duration : 0),
+    getPlayerState: () => (el.ended ? 0 : !el.paused ? 1 : started ? 2 : -1),
+    setPlaybackRate(r) { el.defaultPlaybackRate = r; el.playbackRate = r; },
+    destroy() { el.pause(); el.removeAttribute('src'); el.load(); }
+  };
+  el.onloadedmetadata = () => {
+    if (tok !== yt.tok) return;
+    yt.ready = true;
+    lMsg('');
+    ytRate();
+    placeCover();
+    paintSeek();
+    if (listenUI.autoplayPos != null) { const p = listenUI.autoplayPos; listenUI.autoplayPos = null; playSent(p); }
+  };
+  el.onplaying = () => {
+    if (tok !== yt.tok) return;
+    started = true;
+    const pp = $('#lPoster');
+    if (pp) pp.remove();
+    followPlayer();
+  };
+  el.onerror = () => {
+    if (tok !== yt.tok) return;
+    yt.err = 5;
+    clearInterval(yt.timer);
+    yt.timer = null;
+    lMsg(L('视频没打开。点「重新加载」再试一次。', 'The video did not open. Click "Reload" to try again.'), true);
+  };
+}
+/* 精听页的视频大小：视频和右边字幕卡中间有一条分隔线，左右拖动调节。
+   记的是右边字幕卡占整行宽度的百分比（S.settings.lpCard），没拖过就用原来的默认比例 */
+const LP_CARD_MIN = 300;   // 字幕卡最窄 300 像素，再窄按钮就挤不下了
+const lpSizeStyle = () => {
+  const p = +S.settings.lpCard;
+  return p > 0 ? `--lpc: ${p.toFixed(2)}%; --lpmin: ${LP_CARD_MIN}px` : '';
+};
+function mountSplit() {
+  const bar = $('#lSplit'), top = bar && bar.parentElement;
+  if (!bar) return;
+  const set = p => {
+    if (p == null) { delete S.settings.lpCard; top.style.removeProperty('--lpc'); top.style.removeProperty('--lpmin'); return; }
+    S.settings.lpCard = p;
+    top.style.setProperty('--lpc', p.toFixed(2) + '%');
+    top.style.setProperty('--lpmin', LP_CARD_MIN + 'px');
+  };
+  bar.onpointerdown = e => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    bar.setPointerCapture(e.pointerId);
+    document.body.classList.add('lp-resizing');
+    const move = ev => {
+      const r = top.getBoundingClientRect(), w = bar.offsetWidth;
+      // 鼠标在哪，分隔线就在哪：右边剩下的就是字幕卡的宽度
+      let card = r.right - ev.clientX - w / 2;
+      card = Math.max(LP_CARD_MIN, Math.min(r.width * 0.6, card));
+      set(card / r.width * 100);
+    };
+    const up = () => {
+      bar.onpointermove = bar.onpointerup = bar.onpointercancel = null;
+      document.body.classList.remove('lp-resizing');
+      save();
+    };
+    bar.onpointermove = move;
+    bar.onpointerup = bar.onpointercancel = up;
+  };
+  bar.ondblclick = () => { set(null); save(); toast(L('视频大小已恢复默认', 'Video size reset')); };
+}
+
+// 画面里原来印着的字幕：在它的位置盖一条磨砂，整部视频都盖着（不一句一句地闪）。上边往外多盖一点，做成渐渐变淡的边
+function placeCover() {
+  const c = $('#lCover'), v = listenVideo(), it = v && S.listen.v[v.id], el = $('#lVideo');
+  if (!c) return;
+  const b = it && it.band;
+  c.hidden = !b || !coverOn();
+  if (c.hidden) return;
+  const ar = el && el.videoWidth ? el.videoWidth / el.videoHeight : 16 / 9, h = Math.min(1, 16 / 9 / ar), off = (1 - h) / 2;
+  const fade = 0.035, y0 = Math.max(0, b.y0 - fade), y1 = b.y1 > 0.96 ? 1 : b.y1 + 0.01;
+  c.style.top = ((off + y0 * h) * 100).toFixed(2) + '%';
+  c.style.height = ((y1 - y0) * h * 100).toFixed(2) + '%';
+  c.style.setProperty('--fade', ((b.y0 - y0) / (y1 - y0) * 100).toFixed(1) + '%');
+}
+
 /* ---------- 精听：一句一句听原声 ---------- */
 const listenUI = { show: false, rate: S.settings.listenRate || 1, fx: {}, fxTimer: null, fxTick: 0, fxBusy: false, retried: new Set() };
 const canAutoFetch = v => location.protocol !== 'file:' && !!ytIdOf(v);
 // 文稿版本：2 = 新的分句规则；3 = 后台改用英文界面取稿（有人工英文字幕的会拿到人工字幕）。
 // 旧版本的分句要重新整理；版本 2 的自动字幕也重新取一次，看看能不能换成更准确的人工字幕
-const SPLIT_VER = 3;
+// 4 = 每一段的时间准到百分之一秒（以前只到秒）：以前取的视频点开时在后台重新取一次，句子停得更准
+const SPLIT_VER = 4;
 const looksAuto = it => (it.auto != null ? it.auto : (() => {
   const txt = (it.sents || []).map(s => s.t).join(' ');
   return !!it.timed && (txt.match(/[.!?]/g) || []).length * 40 < txt.split(/\s+/).length;
 })());
-const staleTranscript = it => (it.ver || 1) < 2 || ((it.ver || 1) < 3 && looksAuto(it));
+const staleTranscript = it => !(it.retryAt && Date.now() - it.retryAt < 3 * 864e5)
+  && ((it.ver || 1) < 2 || ((it.ver || 1) < 3 && looksAuto(it)) || ((it.ver || 1) < 4 && !!it.timed && !it.prec));
 const needsFetch = v => !!v && canAutoFetch(v) && (!S.listen.v[v.id] || staleTranscript(S.listen.v[v.id]));
 
 /* 自动取文稿：小服务器在后台开一个没有窗口的浏览器（带文稿助手）读取文稿，排队一个一个取。
@@ -2217,7 +3401,7 @@ async function prefetchAll() {
   // 只预先准备今天的视频；主页上的视频点开时再取
   for (const v of todayVids().filter(needsFetch)) await requestFetch(v, 'bg');
 }
-// 有视频在取的时候：每 0.4 秒刷新一下进度条；你正在等的视频每 0.4 秒问一次小服务器，只是预先准备的每 0.8 秒问一次
+// 有视频在取的时候：每 0.15 秒刷新一下进度条；你正在等的视频每 0.15 秒问一次小服务器（取到了马上显示），只是预先准备的约 0.8 秒问一次
 function fetchLoop() {
   if (listenUI.fxTimer) return;
   listenUI.fxTick = 0;
@@ -2226,10 +3410,10 @@ function fetchLoop() {
     if (!live.length) { clearInterval(listenUI.fxTimer); listenUI.fxTimer = null; paintFetch(); return; }
     paintFetch();
     const urgent = live.some(k => !listenUI.fx[k].bg);
-    if ((listenUI.fxTick++ % 2 && !urgent) || listenUI.fxBusy) return;
+    if ((listenUI.fxTick++ % 5 && !urgent) || listenUI.fxBusy) return;
     listenUI.fxBusy = true;
     try { await pollFetch(live); } finally { listenUI.fxBusy = false; }
-  }, 400);
+  }, 150);
 }
 async function pollFetch(live) {
   let st = null;
@@ -2244,15 +3428,19 @@ async function pollFetch(live) {
     if (st.running === k) Object.assign(f, { state: 'running', t0: f.state === 'running' && f.t0 ? f.t0 : Date.now() - (st.elapsed || 0) * 1000, got: !!st.done, miss: 0 });
     else if (queue.includes(k)) Object.assign(f, { state: 'queued', ahead: queue.indexOf(k) + (st.running ? 1 : 0), miss: 0 });
     else if (st.failed && st.failed[k]) {
+      // 这个视频本来就有文稿（只是想更新每句话的时间）：这次没取到就接着用原来的，不当成「没有字幕」，过几天再试
+      const hv = allVideos().find(x => ytIdOf(x) === k) || findVid(k), had = hv && S.listen.v[hv.id];
+      if (had) { had.retryAt = Date.now(); save(); delete listenUI.fx[k]; paintFetch(); continue; }
       listenUI.fx[k] = { state: 'failed', reason: st.failed[k], at: Date.now() };
       if (['none', 'zh', 'lang'].includes(st.failed[k])) {
         // 记住这个视频没有英文字幕：卡片上标出来；正开着它的精听页，就换成「直接看视频」
         S.noTx[k] = st.failed[k]; save();
+        dropNoTxCards();
         const cv = listenVideo();
         if (current === 'listen' && cv && ytIdOf(cv) === k && !S.listen.v[cv.id]) render();
       }
     }
-    else if (++f.miss >= 4 && Date.now() - f.at > 5000) listenUI.fx[k] = { state: 'failed', reason: 'error', at: Date.now() };
+    else if (++f.miss >= 10 && Date.now() - f.at > 5000) listenUI.fx[k] = { state: 'failed', reason: 'error', at: Date.now() };
     // 没加载出来 / 超时 / 出错：自动再试一次（「没有文稿」「只有中文」这种再试也一样，就不试了）。
     // 只是预先准备的视频不重试，忘掉就好：真点开它时会重新去取
     const g = listenUI.fx[k];
@@ -2273,18 +3461,21 @@ function fetchView(v) {
   if (f.state === 'wait') return { state: 'wait', pct: 2, step: 0, text: L('正在准备……', 'Getting ready…') };
   const e = Math.max(0, (Date.now() - (f.t0 || Date.now())) / 1000);
   if (f.got) return { state: 'running', pct: 97, step: 3, e, text: L('文稿取到了，正在整理成一句一句……', 'Got the transcript, splitting it into sentences…') };
-  const pct = Math.min(95, Math.round(6 + 89 * (1 - Math.exp(-e / 4))));
-  return e < 2.5
+  const pct = Math.min(95, Math.round(6 + 89 * (1 - Math.exp(-e / 1.6))));
+  return e < 1
     ? { state: 'running', pct, step: 1, e, text: L('正在后台打开视频（不会弹出窗口）……', 'Opening the video in the background (no window pops up)…') }
     : { state: 'running', pct, step: 2, e, text: e > 20 ? L('还在读取文稿，这个视频比较慢，再等一下……', 'Still reading the transcript; this video is slow, just a moment…') : L('正在读取 YouTube 上的文稿……', 'Reading the transcript from YouTube…') };
 }
 function cardStatus(x) {
   const li = S.listen.v[x.id];
-  if (li) { const f = Math.min(li.sents.length, farOf(li) + 1); return { text: f > 0 ? L(`听到第 ${f} / ${li.sents.length} 句`, `Up to sentence ${f} of ${li.sents.length}`) : L(`${li.sents.length} 句 · 还没开始`, `${li.sents.length} sentences · not started`), pct: null }; }
+  // 后台预先准备好、你还没打开过的：卡片上什么都不写，看起来和没碰过的视频一样
+  if (li && !li.pre) { const f = Math.min(li.sents.length, farOf(li) + 1); return { text: f > 0 ? L(`听到第 ${f} / ${li.sents.length} 句`, `Up to sentence ${f} of ${li.sents.length}`) : L(`${li.sents.length} 句 · 还没开始`, `${li.sents.length} sentences · not started`), pct: null }; }
+  if (isLocal(x)) return localStatus(x);
   const nt = S.noTx[ytIdOf(x)];
   if (nt) return { text: nt === 'zh' ? L('只有中文字幕 · 不能精听', "Chinese subtitles only · can't practise") : nt === 'lang' ? L('没有英文字幕 · 不能精听', "No English subtitles · can't practise") : L('没有字幕 · 不能精听', "No subtitles · can't practise"), pct: null };
-  const fv = fetchView(x);
-  if (!fv) return { text: '', pct: null };   // 还没开始取文稿：卡片上不写字
+  if (li) return { text: '', pct: null };
+  const fv = fetchView(x), f0 = listenUI.fx[ytIdOf(x)];
+  if (!fv || (f0 && f0.bg)) return { text: '', pct: null };   // 还没开始取文稿、或者只是在后台预先准备：卡片上不写字
   if (fv.state === 'failed') return { text: L('没取到文稿，点开看看', 'No transcript yet · open to check'), pct: null };
   if (fv.state === 'running') return { text: L(`正在准备文稿 ${fv.pct}%`, `Preparing transcript ${fv.pct}%`), pct: fv.pct };
   return { text: L('排队准备中', 'Queued'), pct: 0 };
@@ -2303,7 +3494,7 @@ function paintFetch() {
   const bar = $('#lfBar');
   if (!bar) return;
   const v = listenVideo();
-  const fv = fetchView(v) || { state: 'idle', pct: 0, step: 0, text: L('点「获取文稿」，软件会在后台读取这个视频的文稿（不会打开窗口），大约 10 秒。', 'Click "Get transcript" and the app reads this video\'s transcript in the background (no window opens), about 10 s.') };
+  const fv = fetchView(v) || { state: 'idle', pct: 0, step: 0, text: L('点「获取文稿」，软件会在后台读取这个视频的文稿（不会打开窗口），大约 2 秒。', 'Click "Get transcript" and the app reads this video\'s transcript in the background (no window opens), about 2 s.') };
   bar.style.width = fv.pct + '%';
   bar.parentNode.classList.toggle('fail', fv.state === 'failed');
   $('#lfPct').textContent = fv.state === 'failed' ? L('没取到', 'Failed') : fv.state === 'idle' ? '' : fv.pct + '%';
@@ -2370,7 +3561,7 @@ const fmtT = sec => {
   return h ? `${h}:${pad(m)}:${pad(s)}` : `${m}:${pad(s)}`;
 };
 function ytIdOf(v) {
-  if (!v) return null;
+  if (!v || isLocal(v)) return null;
   if (!v.custom && /^[\w-]{11}$/.test(v.id)) return v.id;
   const m = String(v.url || '').match(/(?:[?&]v=|youtu\.be\/|\/embed\/|\/shorts\/|\/live\/)([\w-]{11})/);
   return m ? m[1] : null;
@@ -2470,13 +3661,16 @@ function mergeShort(full, ranges) {
   }
   return out;
 }
+// 算句子时间时，句号 / 问号后面的停顿算作多说了几个字母，逗号后面的停顿短一些
+const PAUSE_STOP = 9, PAUSE_COMMA = 3;
 function parseTranscript(raw) {
-  const TS = /^(?:(\d{1,2}):)?(\d{1,2}):(\d{2})$/;
-  const TS_LEAD = /^(?:(\d{1,2}):)?(\d{1,2}):(\d{2})\s+(.+)$/;
+  // 时间可能带小数（后台取的文稿：0:11.34，准到百分之一秒）；手动粘贴的只到秒（0:11）
+  const TS = /^(?:(\d{1,2}):)?(\d{1,2}):(\d{2}(?:\.\d{1,3})?)$/;
+  const TS_LEAD = /^(?:(\d{1,2}):)?(\d{1,2}):(\d{2}(?:\.\d{1,3})?)\s+(.+)$/;
   const DUR = /^(?:\d+\s*(?:小时|分钟|秒钟|秒|hours?|minutes?|seconds?)[,，\s]*)+$/i;
   const CHAP = /^(?:第\s*\d+\s*章|chapter\s+\d+)\s*[:：]/i;
   const UI = /^(?:转写文稿|搜索转写内容|在此视频中|时间轴|章节|显示转写文稿|同步到视频时间|transcript|search transcript|search in video|in this video|chapters|timeline|show transcript|sync to video time)$/i;
-  const toSec = m => (+(m[1] || 0)) * 3600 + (+m[2]) * 60 + (+m[3]);
+  const toSec = m => (+(m[1] || 0)) * 3600 + (+m[2]) * 60 + parseFloat(m[3]);
   const segs = [];
   let t = null, timed = false;
   raw.replace(/\r/g, '').split('\n').forEach(line => {
@@ -2499,6 +3693,8 @@ function parseTranscript(raw) {
   const letters = segs.map(g => g.text).join(' ').replace(/[^A-Za-z]/g, '');
   if (letters.length > 40 && letters.replace(/[^A-Z]/g, '').length / letters.length > 0.85) segs.forEach(g => { g.text = sentenceCase(g.text); });
   if (timed) { let last = 0; segs.forEach(g => { if (g.t == null || g.t < last) g.t = last; last = g.t; }); }
+  // 准确的时间：大部分段落的时间带小数
+  const prec = timed && segs.filter(g => Math.abs(g.t - Math.round(g.t)) > 0.004).length >= segs.length * 0.3;
   // 拼成一整段，记下每一段文字的位置和时间
   let full = '';
   const marks = [];
@@ -2511,7 +3707,11 @@ function parseTranscript(raw) {
       if (e == null || e - g.t > cap) e = g.t + cap;
     }
     if (full) full += ' ';
-    marks.push({ a: full.length, b: full.length + g.text.length, s: g.t, e });
+    const a = full.length, ps = [];
+    let pm, w = 0;
+    const rxp = /[.!?。！？]+["'”’)\]]*(?=\s|$)|[,;:](?=\s|$)/g;
+    while ((pm = rxp.exec(g.text))) { const k = /[,;:]/.test(pm[0][0]) ? PAUSE_COMMA : PAUSE_STOP; ps.push([a + pm.index + pm[0].length, k]); w += k; }
+    marks.push({ a, b: a + g.text.length, s: g.t, e, ps, V: g.text.length + w });
     full += g.text;
   });
   // 查某个位置的时间：句子是从前往后算的，位置只会越来越大，所以接着上次的地方往后找（很长的文稿也很快）
@@ -2520,7 +3720,10 @@ function parseTranscript(raw) {
     while (mk > 0 && pos <= marks[mk - 1].b) mk--;
     while (mk < marks.length - 1 && pos > marks[mk].b) mk++;
     const k = marks[mk];
-    const f = Math.min(1, Math.max(0, (pos - k.a) / Math.max(1, k.b - k.a)));
+    // 位置换算成「说到这里用了多少」：字数，加上前面已经停顿过的地方（句号后停得久一点，逗号后短一点）
+    let x = pos - k.a;
+    for (const [pp, w] of k.ps) if (pp < pos) x += w;
+    const f = Math.min(1, Math.max(0, x / Math.max(1, k.V)));
     return k.s + (k.e - k.s) * f;
   };
   let ranges;
@@ -2553,7 +3756,7 @@ function parseTranscript(raw) {
     if (e - s < 0.8) e = r2(s + 0.8);
     sents.push({ s, e, t: text });
   });
-  return { sents, timed, auto };
+  return { sents, timed, auto, prec };
 }
 
 /* YouTube 播放器（只在精听页面用） */
@@ -2570,7 +3773,23 @@ function loadYTApi() {
   }).catch(e => { yt.loading = null; throw e; });
   return yt.loading;
 }
-function lMsg(text) { const m = $('#lMsg'); if (m) { m.hidden = !text; m.textContent = text || ''; } }
+// reload：在提示下面加一个「重新加载」按钮（播放器临时出错、网络断了的时候用）
+function lMsg(text, reload) {
+  const m = $('#lMsg');
+  if (!m) return;
+  m.hidden = !text;
+  m.innerHTML = text ? `<div>${esc(text)}${reload ? `<button class="btn sm" id="lReload">${ic('rotate', 15)}${L('重新加载', 'Reload')}</button>` : ''}</div>` : '';
+  const b = $('#lReload');
+  if (b) b.onclick = e => { e.stopPropagation(); reloadPlayer(); };
+}
+// 重新打开播放器，从出错的那一句接着放
+function reloadPlayer() {
+  const v = listenVideo(), it = v && S.listen.v[v.id];
+  if (!v) return;
+  listenUI.heard = null;
+  listenUI.autoplayPos = it && it.timed ? it.pos : null;
+  setupPlayer(v);
+}
 function destroyPlayer() {
   creditPartial();   // 离开精听页：正在听的那一句听了 80% 以上也算
   yt.tok++;
@@ -2587,13 +3806,14 @@ async function setupPlayer(v) {
   const it = v && S.listen.v[v.id];
   // 还没有字幕：只有「先放出播放器、字幕到了再接上」的那种页面才开播放器
   if (!it && !(v && listenUI.waitingFor === v.id && $('#ytHost'))) return;
+  if (isLocal(v)) { setupLocalPlayer(v, tok); return; }
   const id = ytIdOf(v);
   if (it && !it.timed) { lMsg(L('这份文稿没有时间，没法播放原声。可以用「电脑慢速朗读」，或者打开 YouTube 对照着听。', 'This transcript has no timestamps, so the original audio cannot play. Use "Read slowly", or open YouTube and listen along.')); return; }
   if (!id) { lMsg(L('这个链接不是 YouTube 视频，没法在这里播放原声。可以用「电脑慢速朗读」。', 'This link is not a YouTube video, so the original audio cannot play here. Use "Read slowly" instead.')); return; }
   if (location.protocol === 'file:') { lMsg(ytErr(153) + L('。现在可以先用「电脑慢速朗读」。', '. For now you can use "Read slowly".')); return; }
   lMsg(L('播放器加载中……', 'Loading the player…'));
   try { await loadYTApi(); }
-  catch (e) { if (tok === yt.tok) lMsg(L('播放器没加载出来，请检查网络，再重新打开这一页。也可以先用「电脑慢速朗读」。', 'The player did not load. Check your connection and reopen this page, or use "Read slowly" for now.')); return; }
+  catch (e) { if (tok === yt.tok) lMsg(L('播放器没加载出来，请检查网络，再点「重新加载」。也可以先用「电脑慢速朗读」。', 'The player did not load. Check your connection, then reload, or use "Read slowly" for now.'), true); return; }
   const host = $('#ytHost');
   if (tok !== yt.tok || !host || current !== 'listen') return;
   yt.player = new YT.Player(host, {
@@ -2602,11 +3822,19 @@ async function setupPlayer(v) {
     playerVars: { playsinline: 1, controls: 0, rel: 0, cc_load_policy: 0, iv_load_policy: 3, fs: 0, disablekb: 1 },
     events: {
       onReady: () => {
-        if (tok !== yt.tok) return; yt.ready = true; lMsg(''); ytRate(); ytClean(tok); paintSeek();
+        if (tok !== yt.tok) return; yt.ready = true; lMsg(''); ytRate(); paintSeek();
         // 从收藏夹点「去精听这一句」过来的：直接放这一句（字幕开着）
         if (listenUI.autoplayPos != null) { const p = listenUI.autoplayPos; listenUI.autoplayPos = null; playSent(p); }
       },
-      onError: e => { if (tok !== yt.tok) return; yt.err = e.data; lMsg((ytErr(e.data) || L(`播放器出错了（代码 ${e.data}）`, `Player error (code ${e.data})`)) + L('。可以先用「电脑慢速朗读」。', '. You can use "Read slowly" for now.')); },
+      onError: e => {
+        if (tok !== yt.tok) return;
+        yt.err = e.data;
+        clearInterval(yt.timer);
+        yt.timer = null;
+        // 视频删掉了、作者不让嵌入、地址不对：重新加载也没用；其它的是临时的，给一个「重新加载」
+        const gone = [2, 100, 101, 150].includes(e.data);
+        lMsg((ytErr(e.data) || L(`播放器出错了（代码 ${e.data}）`, `Player error (code ${e.data})`)) + L('。可以先用「电脑慢速朗读」。', '. You can use "Read slowly" for now.'), !gone);
+      },
       onStateChange: e => { if (e.data === 1) { hideCaptions(); const pp = $('#lPoster'); if (pp) pp.remove(); followPlayer(); } }
     }
   });
@@ -2617,31 +3845,36 @@ function hideCaptions() {
   try { yt.player.unloadModule('cc'); } catch (e) { /* 忽略 */ }
 }
 function ytRate() { if (yt.player && yt.ready) { try { yt.player.setPlaybackRate(listenUI.rate); } catch (e) { /* 忽略 */ } } }
-// 暂停。YouTube 自己画在画面上的按钮（中间的播放 / 暂停键、转圈、红色播放键）由本机小服务器藏掉了，直接暂停就好
+// 暂停
 function ytPause() {
   clearInterval(yt.timer);
   yt.timer = null;
   if (!yt.player || !yt.ready || yt.err) return;
   try { yt.player.pauseVideo(); } catch (e) { /* 忽略 */ }
 }
-// 请本机小服务器给视频框加一条隐藏样式，把 YouTube 自己的按钮藏起来。
-// 只有用「英语教练」软件窗口打开时才做得到；视频框刚出来时可能还没准备好，就隔一会儿再试几次
-async function ytClean(tok) {
-  for (const ms of [0, 500, 1500, 3000]) {
-    if (ms) await new Promise(r => setTimeout(r, ms));
-    if (tok !== yt.tok) return;
-    try {
-      const r = await fetch('/__ytclean', { method: 'POST', headers: { 'X-EC': '1' } });
-      const d = r.ok ? await r.json() : null;
-      if (!d || d.result === 'nodebug' || d.done > 0) return;
-    } catch (e) { return; }
-  }
-}
-// 文稿上的时间只精确到秒，所以句子的结尾要多留一点：
+// 以前取的 YouTube 文稿上的时间只精确到秒，所以句子的结尾要多留一点：
 // 单独放一句（再播放一遍、点某一句、上一句）多留 0.9 秒，免得切掉最后一个词；
 // 连续往下听（继续、视频自带的播放键）只多留 0.3 秒，下一句从停下的地方接着放，不重复也不漏。
 // 停顿点宁晚勿早：确保说话人把这句话说完才停（继续时从停下的地方接着放，不会重复）
 const PAD_FULL = 1.0, PAD_FLOW = 0.6;
+// 我的视频：每句的时间是听写时按单词算出来的，准到零点几秒，不用多留那么久；下一句马上就来的，停在它开口之前
+// 准确时间的 YouTube 文稿（prec）：停在这一句和下一句之间的停顿里（停顿的六成处），至少多留 0.12 秒、最多 0.45 秒，
+// 这样不会把下一句的开头也放出来
+function stopTime(v, sents, i, pad) {
+  const e = sents[i].e, nx = sents[i + 1];
+  if (isLocal(v)) return Math.max(e + 0.1, Math.min(e + 0.4, nx ? nx.s - 0.05 : e + 0.4));
+  const it = S.listen.v[v.id];
+  if (!(it && it.prec)) return e + pad;
+  if (!nx || nx.s == null) return e + 0.6;
+  return e + Math.max(0.12, Math.min(0.45, Math.max(0, nx.s - e) * 0.6 + 0.08));
+}
+// 从哪里开始放一句：提前一点点，但不早于上一句停下的地方（免得听到上一句的结尾）
+function leadIn(v, sents, i) {
+  const s = sents[i].s, it = S.listen.v[v.id];
+  if (isLocal(v)) return Math.max(0, Math.min(s, Math.max(s - 0.25, i ? sents[i - 1].e : 0)));
+  if (!(it && it.prec)) return Math.max(0, s - 0.3);
+  return Math.max(0, Math.min(s, Math.max(s - 0.25, i ? stopTime(v, sents, i - 1, PAD_FLOW) : 0)));
+}
 // 一句正在放：记下放到了哪里。换到别的句子时，先结算上一句
 function trackHeard(v, idx, t) {
   const it = v && S.listen.v[v.id], s = it && it.sents[idx];
@@ -2679,7 +3912,7 @@ function playSent(i, seamless) {
       return;
     }
   }
-  const start = Math.max(0, s.s - 0.3);
+  const start = leadIn(v, it.sents, i);
   yt.player.seekTo(start, true);
   watchSentence(i, start, seamless ? PAD_FLOW : PAD_FULL);
   yt.player.playVideo();
@@ -2699,7 +3932,7 @@ function watchSentence(i, start, pad = PAD_FULL) {
   const v = listenVideo(), it = v && S.listen.v[v.id];
   if (!it || !it.sents[i]) return;
   clearInterval(yt.timer);
-  let idx = i, stopAt = it.sents[i].e + pad, armed = start == null;
+  let idx = i, stopAt = stopTime(v, it.sents, i, pad), armed = start == null;
   const t0 = Date.now();
   yt.timer = setInterval(() => {
     let t;
@@ -2712,7 +3945,7 @@ function watchSentence(i, start, pad = PAD_FULL) {
     if (t < it.sents[idx].s - 1.5 || t > stopAt + 1.5) {
       // 在视频里拖了进度条：跟着换到那一句
       idx = sentAt(it.sents, t);
-      stopAt = it.sents[idx].e + pad;
+      stopAt = stopTime(v, it.sents, idx, pad);
       if (it.pos !== idx) { it.pos = idx; listenUI.show = false; save(); updListen(); }
       return;
     }
@@ -2809,7 +4042,7 @@ function updListen() {
   if (!show || listenUI.cardPos !== it.pos) closeWordPop();   // 换了句子、或者字幕藏起来了：查词的小框也关上
   listenUI.cardPos = it.pos;
   card.innerHTML = `
-    <div class="lp-meta"><b>${it.pos + 1}</b><span>/ ${n} ${L('句', 'sentences')}</span><span>${s.s != null ? fmtT(s.s) : L('电脑朗读', 'Read aloud')}</span>${hard ? `<span class="tag">${L('难句', 'Hard')}</span>` : ''}${looksAuto(it) ? `<span class="tag auto" title="${L('这个视频只有 YouTube 自动生成的英文字幕（机器听写）：可能有听错的词、没有标点。拿不准的地方，按 ↑ 再听一遍原声', 'This video only has auto-generated English subtitles (machine transcription): some words may be wrong and punctuation is missing. When unsure, press ↑ to hear it again')}">${L('自动字幕 · 可能有听错的词', 'Auto subtitles · may have errors')}</span>` : ''}</div>
+    <div class="lp-meta"><b>${it.pos + 1}</b><span>/ ${n} ${L('句', 'sentences')}</span><span>${s.s != null ? fmtT(s.s) : L('电脑朗读', 'Read aloud')}</span>${hard ? `<span class="tag">${L('难句', 'Hard')}</span>` : ''}${looksAuto(it) ? `<span class="tag auto" title="${isLocal(v) ? L('这个视频没有英文字幕，文字是电脑听写出来的：可能有听错的词。拿不准的地方，按 ↑ 再听一遍原声', 'This video has no English subtitles; the text was transcribed by your computer, so some words may be wrong. When unsure, press ↑ to hear it again') : L('这个视频只有 YouTube 自动生成的英文字幕（机器听写）：可能有听错的词、没有标点。拿不准的地方，按 ↑ 再听一遍原声', 'This video only has auto-generated English subtitles (machine transcription): some words may be wrong and punctuation is missing. When unsure, press ↑ to hear it again')}">${isLocal(v) ? L('电脑听写 · 可能有听错的词', 'Transcribed · may have errors') : L('自动字幕 · 可能有听错的词', 'Auto subtitles · may have errors')}</span>` : ''}</div>
     <div class="lp-sent ${show ? '' : 'hide'}"><div class="tx" ${show ? `title="${L('点单词看中文意思；用鼠标划选几个词可以查短语', 'Click a word for its Chinese meaning; select a few words to look up a phrase')}"` : ''}>${show ? wordSpans(s.t) : esc(s.t)}</div>${show ? '' : `<div class="lp-ph">${L('字幕已隐藏 · 先认真听两三遍', 'Subtitles hidden · listen two or three times first')}</div>`}</div>
     <div class="lp-main">
       <button class="btn" data-la="replay" title="${L('快捷键 ↑', 'Shortcut ↑')}">${ic('rotate', 16)}${L('再播放一遍', 'Replay')}</button>
@@ -2821,13 +4054,14 @@ function updListen() {
       <div class="chips">${[0.5, 0.75, 1].map(r => `<button class="chip ${listenUI.rate === r ? 'on' : ''}" data-lr="${r}">${r}×</button>`).join('')}</div>
       <button class="btn sm plain" data-la="tts" title="${L('用电脑的声音慢慢读这一句', 'Have the computer read this sentence slowly')}">${ic('volume', 15)}${L('慢速朗读', 'Read slowly')}</button>
       <button class="btn sm plain" data-la="hard">${ic('bookmark', 15)}${hard ? L('取消难句', 'Unmark hard') : L('存为难句', 'Mark as hard')}</button>
+      ${isLocal(v) && it.band ? `<button class="btn sm plain" data-la="cover" title="${L('视频画面里原来印着的字幕', 'The subtitles printed in the picture')}">${ic('subs', 15)}${coverOn() ? L('显示画面字幕', 'Show picture subtitles') : L('遮住画面字幕', 'Cover picture subtitles')}</button>` : ''}
     </div>
     <div class="lp-nav">
       <button class="btn sm" data-la="prev">${ic('left', 15)}${L('上一句', 'Previous')}</button>
       <span class="lp-kn"></span>
       <button class="btn sm" data-la="next">${L('下一句', 'Next')}${ic('right', 15)}</button>
     </div>
-    ${it.timed && ytIdOf(v) ? `<div class="lp-seek">
+    ${it.timed && (ytIdOf(v) || isLocal(v)) ? `<div class="lp-seek">
       <span class="t" id="lSeekCur">${fmtT(s.s)}</span>
       <div class="lp-track" id="lTrack" title="${L('拖动或点一下：跳到那里的那一句，从这句开头放', 'Drag or click to jump to that sentence and play it from the start')}"><i class="fill"></i><i class="knob"></i><i class="tip" id="lSeekTip"></i></div>
       <span class="t" id="lSeekDur"></span>
@@ -2974,7 +4208,7 @@ async function showWord(q, rect) {
   if (!pop.isConnected) return;
   const ph = [res.us && `${L('美', 'US')} /${res.us}/`, res.uk && res.uk !== res.us && `${L('英', 'UK')} /${res.uk}/`].filter(Boolean).join(' · ');
   const body = res.trs.length
-    ? `<ul class="wp-trs">${res.trs.map(t => `<li>${t.pos ? `<em>${esc(t.pos)}</em>` : ''}${esc(t.tran)}</li>`).join('')}</ul>`
+    ? `<ul class="wp-trs">${res.trs.map(t => `<li>${posEm(t.pos)}${esc(t.tran)}</li>`).join('')}</ul>`
     : res.alt ? `<p class="wp-alt">${esc(res.alt)}</p>` : `<p class="wp-alt muted">${L(`没查到「${esc(q)}」。人名、地名常常查不到；也可能是自动字幕听错了词。`, `No entry for "${esc(q)}". Names and places are often missing, or the auto subtitles may have misheard the word.`)}</p>`;
   pop.innerHTML = `<div class="wp-h"><b>${esc(res.word)}</b>${ph ? `<span class="wp-ph">${esc(ph)}</span>` : ''}<button class="wp-say" title="${L('读一遍', 'Read aloud')}">${ic('volume', 16)}</button><button class="wp-x" title="${L('关上（Esc）', 'Close (Esc)')}">${ic('x', 15, 1.8)}</button></div>
     ${res.proto ? `<div class="wp-proto">${L('原形是', 'Base form:')} <button class="link" data-wl="${esc(res.proto)}">${esc(res.proto)} ›</button></div>` : ''}${body}`;
@@ -2984,11 +4218,12 @@ async function showWord(q, rect) {
   if (pl) pl.onclick = () => showWord(pl.dataset.wl, rect);
   // 收藏：记下这个表达、它的意思和例句，还有它出现在哪个视频的哪一句（原文）
   const ctx = sentenceCtx(q);
+  if (res.trs.length || res.alt) noteLookup(res, ctx);   // 查过的词记下来，拿来背（「背单词」里可以关）
   const foot = document.createElement('div');
   foot.className = 'wp-foot';
   const paintFav = () => {
-    const on = !!S.saved[savedKey(res.word)];
-    foot.innerHTML = `<button class="wp-fav ${on ? 'on' : ''}">${ic('star', 15)}${on ? L('已收藏', 'Saved') : L('收藏这个表达', 'Save this expression')}</button>${on ? `<button class="link wp-go">${L('去收藏夹看看 ›', 'View in Saved ›')}</button>` : ''}`;
+    const on = !!S.saved[savedKey(res.word)], inWords = !on && S.vocab.auto && !!S.vocab.words[savedKey(res.word)];
+    foot.innerHTML = `<button class="wp-fav ${on ? 'on' : ''}">${ic('star', 15)}${on ? L('已收藏', 'Saved') : L('收藏这个表达', 'Save this expression')}</button>${on ? `<button class="link wp-go">${L('去收藏夹看看 ›', 'View in Saved ›')}</button>` : inWords ? `<span class="wp-note">${L('已加入背单词', 'Added to Words')}</span>` : ''}`;
     foot.querySelector('.wp-fav').onclick = () => {
       if (S.saved[savedKey(res.word)]) { delete S.saved[savedKey(res.word)]; save(); toast(L('已取消收藏', 'Removed from Saved')); }
       else { saveExpr(res, q, ctx); toast(L(`已收藏「${res.word}」`, `Saved "${res.word}"`)); }
@@ -3024,11 +4259,32 @@ function saveExpr(res, q, ctx) {
 }
 // 把句子里的这个表达标出来（先转义，再包一层 <mark>）
 function markExpr(text, q) {
-  const words = String(q || '').trim().split(/\s+/).filter(Boolean).map(w => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
-  if (!words.length) return esc(text);
-  const re = new RegExp(`\\b(${words.join('[\\s,]+')})`, 'gi');
-  const parts = String(text).split(re);
-  return parts.map((p, i) => (i % 2 ? `<mark>${esc(p)}</mark>` : esc(p))).join('');
+  const t = String(text), rx = w => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const raw = String(q || '').trim().split(/\s+/).filter(Boolean);
+  if (!raw.length) return esc(t);
+  const whole = `\\b(${raw.map(rx).join('[\\s,]+')})`;
+  if (raw.length === 1 || new RegExp(whole, 'i').test(t))
+    return t.split(new RegExp(whole, 'gi')).map((p, i) => (i % 2 ? `<mark>${esc(p)}</mark>` : esc(p))).join('');
+  // 短语中间被别的词隔开了（take your health for granted）：按顺序找这几个词，两个词之间最多隔 3 个词，只标这几个词
+  const words = raw.filter(w => !/^(sth|sb|sth's|sb's|something|someone|somebody|one's|oneself|\.\.\.|…)$/i.test(w)).map(rx);
+  if (!words.length) return esc(t);
+  const m = new RegExp(`\\b${words.map(w => `(${w})`).join(`((?:[\\s,]+[\\w'’-]+){0,3}?[\\s,]+)`)}`, 'i').exec(t);
+  if (!m) return esc(t);
+  let out = esc(t.slice(0, m.index)), cur = '';
+  for (let g = 1; g < m.length; g++) {
+    const p = m[g] || '';
+    if (g % 2 || !/[\w'’]/.test(p)) cur += p;               // 词本身，或者两个词紧挨着：放进同一个标记
+    else { out += `<mark>${esc(cur)}</mark>${esc(p)}`; cur = ''; }
+  }
+  return out + `<mark>${esc(cur)}</mark>` + esc(t.slice(m.index + m[0].length));
+}
+// 词性统一写成缩写加点（不同词典给的写法不一样）：n / noun → n.，adj → adj.；别的照原样
+function posEm(p) {
+  p = String(p || '').trim();
+  if (!p) return '';
+  const full = { noun: 'n', verb: 'v', adjective: 'adj', adverb: 'adv', preposition: 'prep', conjunction: 'conj', pronoun: 'pron', interjection: 'int', numeral: 'num', article: 'art', abbreviation: 'abbr', determiner: 'det', auxiliary: 'aux' };
+  const k = p.toLowerCase().replace(/\.$/, ''), s = full[k] || k;
+  return `<em>${esc(/^[a-z]{1,5}$/.test(s) ? s + '.' : p)}</em>`;
 }
 // 点空白处、滚动页面就关上
 document.addEventListener('mousedown', e => { if ($('#wordPop') && !e.target.closest('#wordPop') && !e.target.closest('.lp-sent .w')) closeWordPop(); });
@@ -3112,6 +4368,7 @@ function listenAct(a) {
     listenUI.heard = null;
     listenGo(it.pos + 1, true, true);
   }
+  else if (a === 'cover') { S.settings.localCover = !coverOn(); save(); placeCover(); updListen(); }
   else if (a === 'subs') { listenUI.show = !listenUI.show; updListen(); }
   else if (a === 'prev') listenGo(Math.max(0, it.pos - 1), true);
   else if (a === 'next') listenGo(Math.min(it.sents.length - 1, it.pos + 1), true, true);
@@ -3175,8 +4432,12 @@ async function migrateIn() {
 }
 
 /* ---------- 文稿收件箱：小插件从 YouTube 送来的文稿 ---------- */
-/* 软件每隔几秒看一下有没有新送来的文稿，有就自动分句 */
+/* 软件每隔几秒看一下有没有新送来的文稿，有就自动分句。
+   只有你在 YouTube 窗口里亲手点了「发到英语教练」、而且是刚刚发的，才会切换到那个视频。
+   其他的都只是悄悄存好，不切换页面、不记进历史记录、卡片上也不显示：后台预先准备的（src: 'bg'）、
+   打开 YouTube 窗口时自动带回来的（how: 'watch'）、上次关软件前没来得及收的、以前版本留下的（没有标记）。 */
 let inboxBusy = false;
+const bootAt = Date.now();   // 这次打开软件的时间：在这之前送来的文稿都不算「刚刚手动发的」
 async function checkInbox() {
   if (inboxBusy || location.protocol === 'file:') return;
   inboxBusy = true;
@@ -3184,25 +4445,36 @@ async function checkInbox() {
     const r = await fetch('/__inbox', { cache: 'no-store' });
     if (!r.ok) return;
     const items = await r.json();
-    let got = null, redraw = false, changed = false;
+    let got = null, redraw = false, here = false, changed = false;
     for (const d of items) {
       if (!d || !/^[\w-]{11}$/.test(d.v)) continue;
       const res = parseTranscript(d.text || '');
-      // 软件自己在后台取的（预先准备的）：不切换视频、不重画页面；从 YouTube 窗口手动发来的：切换过去
-      const bg = !!listenUI.fx[d.v];
-      if (res.sents.length < 2 && bg) listenUI.fx[d.v] = { state: 'failed', reason: 'parse', at: Date.now() };
-      if (res.sents.length >= 2 && notEnglish(res.sents.map(x => x.t).join(' '))) {
+      const manual = d.src === 'ext' && d.how === 'manual' && (d.at || 0) > Math.max(bootAt, Date.now() - 120000) - 5000;
+      const asked = !!listenUI.fx[d.v];   // 这次是软件自己去取的（你正在等的，或者预先准备的）
+      const words = res.sents.reduce((n, x) => n + wordCount(x.t), 0);
+      if (res.sents.length < 2 || words < 15) {
+        // 字幕里几乎没有人说话（比如只有 [Music]）：当作没有字幕，列表里不再显示
+        if (asked) listenUI.fx[d.v] = { state: 'failed', reason: 'none', at: Date.now() };
+        S.noTx[d.v] = 'none'; changed = true;
+        dropNoTxCards();
+        const cv = listenVideo();
+        if (current === 'listen' && cv && ytIdOf(cv) === d.v && !S.listen.v[cv.id]) render();
+      } else if (notEnglish(res.sents.map(x => x.t).join(' '))) {
         // 送来的字幕不是英文（YouTube 认错了语言）：不存，记成「没有英文字幕」
-        listenUI.fx[d.v] = { state: 'failed', reason: 'lang', at: Date.now() };
+        if (asked) listenUI.fx[d.v] = { state: 'failed', reason: 'lang', at: Date.now() };
         S.noTx[d.v] = 'lang'; changed = true;
-        if (!bg) toast(L('这个视频没有英文字幕（YouTube 把语言认错了），换一个视频吧', 'This video has no English subtitles (YouTube got the language wrong). Try another video'));
+        dropNoTxCards();
+        if (manual) toast(L('这个视频没有英文字幕（YouTube 把语言认错了），换一个视频吧', 'This video has no English subtitles (YouTube got the language wrong). Try another video'));
         const cv = listenVideo();
         if (current === 'listen' && cv && ytIdOf(cv) === d.v && !S.listen.v[cv.id]) render();
       } else if (res.sents.length >= 2) {
-        let v = allVideos().find(x => ytIdOf(x) === d.v);
+        // 同一个视频可能存了两份（先用链接添加过，又从主页点开）：先给正开着的那一份，不然它会一直等字幕
+        let v = [listenVideo()].concat(allVideos()).find(x => x && ytIdOf(x) === d.v);
         if (!v && findVid(d.v)) { v = findVid(d.v); S.videos.push(v); }   // 主页 / 搜索里的视频（鼠标停在上面时预先取的）
         if (!v) {
+          // 软件里找不到的视频：手动发来的放进「我添加的」；其他的只存着（标成主页视频，不会混进推荐视频的列表）
           v = { id: uid(), title: d.title || `YouTube ${L('视频', 'video')} ${d.v}`, url: `https://www.youtube.com/watch?v=${d.v}`, meta: L('从 YouTube 发来的', 'Sent from YouTube'), why: '', custom: true, cat: null, accent: ['unk'] };
+          if (!manual) v.home = true;
           S.videos.push(v);
         }
         const old = S.listen.v[v.id];
@@ -3220,25 +4492,31 @@ async function checkInbox() {
         const oldPos = old && old.sents[old.pos] ? old.sents[old.pos].t : null;
         const pos = oldPos ? Math.max(0, res.sents.findIndex(x => x.t === oldPos || x.t.includes(oldPos))) : 0;
         const isCur = listenVideo() && listenVideo().id === v.id;
-        // 预先准备、还没打开过的：记一下（一直不打开的话，过几天会清掉，免得越存越多）
-        const pre = old ? (old.pre ? { pre: 1, preAt: old.preAt } : {}) : (bg && !(isCur && current === 'listen') ? { pre: 1, preAt: Date.now() } : {});
-        S.listen.v[v.id] = Object.assign({ sents: res.sents, timed: res.timed, auto: res.auto, pos, known: remap(old && old.known), hard: remap(old && old.hard), added: dayKey(), ver: SPLIT_VER }, pre);
+        const onIt = isCur && current === 'listen';   // 你现在正开着这个视频的精听页
+        // 还没打开过的：记一下（卡片上不显示；一直不打开的话，过几天会清掉，免得越存越多）
+        const pre = old ? (old.pre ? { pre: 1, preAt: old.preAt } : {}) : (!manual && !onIt ? { pre: 1, preAt: Date.now() } : {});
+        S.listen.v[v.id] = Object.assign({ sents: res.sents, timed: res.timed, auto: res.auto, prec: res.prec, pos, known: remap(old && old.known), hard: remap(old && old.hard), added: dayKey(), ver: SPLIT_VER }, pre);
         delete listenUI.fx[d.v];
         delete S.noTx[d.v];   // 取到了，就不再算「没有字幕」
         changed = true;
-        // 手动从 YouTube 窗口发来的：直接打开它的精听页；后台准备好的：只有正开着它的精听页时才刷新
-        if (!bg) { S.listen.cur = v.id; redraw = true; got = { v, n: res.sents.length }; if (LISTEN_ONLY) current = 'listen'; }
-        else if (isCur && current === 'listen') { redraw = true; got = { v, n: res.sents.length }; }
+        // 亲手发来的：切换到它的精听页。正开着的这个视频：就地接上 / 更新。其他的：不动页面
+        if (manual) { S.listen.cur = v.id; redraw = true; got = { v, n: res.sents.length }; if (LISTEN_ONLY) current = 'listen'; }
+        else if (onIt) { here = true; got = { v, n: res.sents.length }; }
       }
       await fetch(`/__inbox/done?v=${encodeURIComponent(d.v)}`, { method: 'POST', headers: { 'X-EC': '1' } }).catch(() => {});
     }
     if (changed) save();
     if (redraw) {
       listenUI.show = false;
-      const cv = listenVideo();
-      // 正开着这个视频、播放器已经放出来在等字幕：直接接上（不打断正在放的视频）；不然整页重画
-      if (current === 'listen') { if (cv && listenUI.waitingFor === cv.id && $('#lCard')) upgradeListen(); else render(); }
+      if (current === 'listen') render();
       toast(L(`收到文稿：${got.v.title.slice(0, 40)}（${got.n} 句），可以开始精听了`, `Transcript received: ${got.v.title.slice(0, 40)} (${got.n} sentences). Ready to listen`));
+    } else if (here) {
+      const cv = listenVideo();
+      // 播放器已经放出来在等字幕：直接接上；已经在听的视频换了一份新字幕：只更新句子，不重新加载播放器
+      if (cv && listenUI.waitingFor === cv.id && $('#lCard')) upgradeListen();
+      else if ($('#lCard .lp-meta')) { listenUI.show = false; updListen(); }
+      else render();
+      toast(L(`字幕准备好了（${got.n} 句）`, `Subtitles ready (${got.n} sentences)`));
     } else if (changed) paintFetch();
   } catch (e) { /* 小服务器没开就算了 */ }
   finally { inboxBusy = false; }
@@ -3315,23 +4593,25 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('keydown', e => {
   if (e.ctrlKey || e.altKey || e.metaKey) return;
+  // 不在精听页时按空格（比如以为还在听、想暂停）：不要把刚好选中的那张视频卡片打开
+  if (e.key === ' ' && current !== 'listen') {
+    const a = document.activeElement;
+    if (a && a.closest && a.closest('.yv, .hi, [data-listen]')) { e.preventDefault(); a.blur(); return; }
+  }
   if (/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement && document.activeElement.tagName)) return;
   if (e.key === 'Escape' && $('#wordPop')) { e.preventDefault(); closeWordPop(); return; }   // 先关上查词的小框
-  if (LISTEN_ONLY && current === 'listen' && e.key === 'Escape') { e.preventDefault(); go('browse'); return; }
-  if (current === 'listen' && $('#lCard')) {
-    const k = e.key;
-    if (![' ', 's', 'S', 'r', 'R', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(k)) return;
-    e.preventDefault();
-    if (e.repeat) return;
-    if (document.activeElement && document.activeElement.tagName === 'BUTTON') document.activeElement.blur();
-    if (k === ' ') listenAct('cont');
-    // ↑ 再播放一遍（R 也可以）；↓ 显示 / 隐藏字幕（S 也可以）
-    else if (k === 'ArrowUp' || k === 'r' || k === 'R') listenAct('replay');
-    else if (k === 'ArrowLeft') listenAct('prev');
-    else if (k === 'ArrowRight') listenAct('next');
-    else listenAct('subs');
-    return;
+  // 背单词：1 认识 · 2 模糊 · 3 不认识 · 空格 / 回车 下一个 · R 再读一遍 · Esc 先到这里
+  if (current === 'browse' && browseTab() === 'words' && vocabUI.sess && vocabUI.sess.stage !== 'done') {
+    const s = vocabUI.sess, k = e.key;
+    if (s.stage === 'q' && (k === '1' || k === '2' || k === '3')) { e.preventDefault(); vocabGrade(k === '1' ? 'know' : k === '2' ? 'vague' : 'forgot'); return; }
+    if (s.stage === 'a' && (k === ' ' || k === 'Enter')) { e.preventDefault(); if (!e.repeat) vocabNext(); return; }
+    if (k === 'r' || k === 'R') { e.preventDefault(); const c = vocabCur(), x = c && vocabItem(c.k); if (x) speak(cleanTerm(x.word)); return; }
+    if (k === 'Escape') { e.preventDefault(); endVocab(); return; }
+    if (k === ' ') { e.preventDefault(); return; }
   }
+  if (LISTEN_ONLY && current === 'listen' && e.key === 'Escape') { e.preventDefault(); go('browse'); return; }
+  if (e.key === 'Escape' && onMineTab() && (homeUI.view.kind === 'channel' || homeUI.view.kind === 'playlist')) { e.preventDefault(); goBack(); return; }   // 频道页、合集页：Esc 返回上一层
+  if (current === 'listen' && $('#lCard')) return;   // 精听页的按键在下面（listenKey）先处理了
   if (current !== 'cards') return;
   if (e.key === ' ') { e.preventDefault(); cardFlip(); }
   else if (e.key === 'ArrowLeft') cardMove(-1);
@@ -3339,6 +4619,38 @@ document.addEventListener('keydown', e => {
   else if (e.key === '1') cardMark('learning');
   else if (e.key === '2') cardMark('known');
 });
+// 精听页的按键：空格 继续 · ← 上一句 · → 下一句 · ↑ / R 再播放一遍 · ↓ / S 显示 / 隐藏字幕。
+// 在最前面（捕获阶段）处理，页面上别的东西（比如浏览器扩展）拦不住。
+// 有些键盘按方向键送来的是别的键：小键盘在数字锁定开着时是 4 6 8 2；笔记本上和 Home / End / PgUp / PgDn 共用一个键的，Fn 锁住时是这几个
+const LISTEN_KEY_ALIAS = { Numpad4: 'ArrowLeft', Numpad6: 'ArrowRight', Numpad8: 'ArrowUp', Numpad2: 'ArrowDown', Home: 'ArrowLeft', End: 'ArrowRight', PageUp: 'ArrowUp', PageDown: 'ArrowDown' };
+// 记到软件自己的日志里（这台电脑上，不发到别处）：按了没反应的时候，看得出键盘送来的是什么
+let keyLogN = 0;
+const keyLog = what => { if (keyLogN < 30 && location.protocol !== 'file:') { keyLogN++; fetch('/__event?key=' + encodeURIComponent(what)).catch(() => {}); } };
+function listenKey(e) {
+  if (current !== 'listen' || !$('#lCard') || e.ctrlKey || e.altKey || e.metaKey) return;
+  const a = document.activeElement, tag = a && a.tagName;
+  const k = LISTEN_KEY_ALIAS[e.code] || LISTEN_KEY_ALIAS[e.key] || e.key;
+  const ours = [' ', 's', 'S', 'r', 'R', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(k);
+  if (/^(INPUT|TEXTAREA|SELECT)$/.test(tag) || (a && a.isContentEditable)) { if (ours && e.key.length > 1) keyLog(`skip-in-${tag}-${e.key}`); return; }
+  if (!ours) { if (e.key.length > 1 && !/^(Shift|Control|Alt|Meta|Escape|Tab|CapsLock|Enter|Backspace)$/.test(e.key)) keyLog(`other-${e.key}-${e.code}`); return; }
+  if (k !== e.key) keyLog(`alias-${e.key}-${e.code}`);
+  e.preventDefault();
+  e.stopPropagation();
+  if (e.repeat) return;
+  if (tag === 'BUTTON' || tag === 'VIDEO') a.blur();
+  if (k === ' ') listenAct('cont');
+  // ↑ 再播放一遍（R 也可以）；↓ 显示 / 隐藏字幕（S 也可以）
+  else if (k === 'ArrowUp' || k === 'r' || k === 'R') listenAct('replay');
+  else if (k === 'ArrowLeft') listenAct('prev');
+  else if (k === 'ArrowRight') listenAct('next');
+  else listenAct('subs');
+}
+window.addEventListener('keydown', listenKey, true);
+// 精听页：键盘焦点跑进了视频框（YouTube 的播放器是一个单独的小网页）里，按键就传不到软件了：马上拿回来
+window.addEventListener('blur', () => setTimeout(() => {
+  const a = document.activeElement;
+  if (current === 'listen' && a && a.tagName === 'IFRAME') { a.blur(); keyLog('focus-back-from-video'); }
+}, 0));
 // 过了午夜再切回软件时，自动刷新到新的一天
 window.addEventListener('focus', () => { if (dayKey() !== renderedDay && !rec) render(); });
 
@@ -3365,6 +4677,7 @@ window.addEventListener('focus', () => { if (dayKey() !== renderedDay && !rec) r
   renderNav();
   render();
   loadUserPhotos().then(() => { if (userPhotos.length) render(); });
+  localProbe();   // 「我的视频」：这台电脑能不能用
   // 看看有没有从 YouTube 送来的文稿（窗口在前台时每 4 秒看一次），再把还没有文稿的视频排队在后台准备好
   checkInbox().then(prefetchAll);
   // 历史记录：这个功能加上之前听过的视频补进去（只做一次）
@@ -3373,6 +4686,8 @@ window.addEventListener('focus', () => { if (dayKey() !== renderedDay && !rec) r
   const markActive = () => { studyUI.lastActive = Date.now(); };
   ['keydown', 'mousedown', 'mousemove', 'wheel', 'touchstart'].forEach(ev => document.addEventListener(ev, markActive, { passive: true }));
   setInterval(studyTick, 1000);
+  // Mac 版的小服务器靠这条一直连着的线知道窗口还开着（Windows 版直接看进程，会马上回答「不用」）
+  if (location.protocol !== 'file:' && window.EventSource) window.__alive = new EventSource('/__alive');
   const flushStudy = () => { if (studyUI.dirty) { studyUI.dirty = false; studyUI.lastSave = Date.now(); save(); } };
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushStudy(); else studyTick(); });
   window.addEventListener('pagehide', flushStudy);

@@ -130,7 +130,8 @@
       p = findPanel();
       if (mode === 'watch' && !wasOpen) closePanel(p);
       const title = document.title.replace(/^\(\d+\)\s*/, '').replace(/ - YouTube$/, '');
-      const res = await chrome.runtime.sendMessage({ type: 'ec-tx', close: mode === 'fetch', data: { v, title, dur: 0, text: t, at: Date.now() } });
+      // src / how：软件靠这个分辨——只有你亲手点了「发到英语教练」（manual），软件才会切换到这个视频；自动带回来的只存好
+      const res = await chrome.runtime.sendMessage({ type: 'ec-tx', close: mode === 'fetch', data: { v, title, dur: 0, text: t, at: Date.now(), src: 'ext', how: mode } });
       if (res && res.ok) {
         sentFor = v;
         label(mode === 'fetch' ? '文稿已送到英语教练，窗口马上关上' : '文稿已送到英语教练，回到软件就能精听', 10000);

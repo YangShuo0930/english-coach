@@ -13,7 +13,11 @@ param(
   [string]$Lang = '',      # 'en'：软件是英文界面，YouTube 也用英文界面读（分类名、「几天前」都是英文）
   [switch]$Keep,           # 读完不关浏览器（暂停页面留着），下次直接用：省掉每次开关浏览器的几秒；「加载更多」接着往下滚
   [int]$ChipIdx = -1,      # 分类在分类栏里的位置、分类栏一共几个（名字对不上时按位置找，比如界面语言变了）
-  [int]$ChipTotal = 0
+  [int]$ChipTotal = 0,
+  [string]$Upd = '',       # 搜索的发布时间：day 一天内 / week 一周内 / month 一个月内 / year 一年内（空 = 不限）
+  [string]$Chan64 = '',    # 某个频道（地址 /@名字 或 /channel/UC…，同样是 base64）：读这个频道「视频」页上的视频
+  [string]$Tab = '',       # 'pl'：读这个频道的「合集」页（播放列表、课程），不读视频
+  [string]$Pl = ''         # 某个合集（播放列表编号）：按合集里的顺序读里面的视频
 )
 $ErrorActionPreference = 'Stop'
 $Root = $PSScriptRoot
@@ -62,10 +66,24 @@ function Open-Ws([string]$url) {
 $chip = ''; $query = ''
 try { if ($Chip64) { $chip = $utf8.GetString([Convert]::FromBase64String($Chip64)).Trim() } } catch { }
 try { if ($Query64) { $query = $utf8.GetString([Convert]::FromBase64String($Query64)).Trim() } } catch { }
-# 搜索时直接打开搜索结果页；首页和分类都从首页开始
+$chan = ''
+try { if ($Chan64) { $chan = $utf8.GetString([Convert]::FromBase64String($Chan64)).Trim() } } catch { }
+# 只接受 YouTube 频道地址的样子（/@名字、/channel/UC…、/c/…、/user/…）；搜索优先
+if ($query -or $chan -notmatch '^/(@[^/?#\s"''<>\\]{1,100}|channel/[\w-]{10,40}|c/[^/?#\s"''<>\\]{1,100}|user/[^/?#\s"''<>\\]{1,100})$') { $chan = '' }
+if ($chan) { $chip = '' }
+if ($Tab -ne 'pl' -or -not $chan) { $Tab = '' }
+# 合集编号只有字母、数字、- 和 _
+if ($query -or $Pl -notmatch '^[\w-]{10,64}$') { $Pl = '' }
+if ($Pl) { $chip = ''; $chan = ''; $Tab = '' }
+# 搜索时直接打开搜索结果页；频道打开它的「视频」页（最新的在前）；首页和分类都从首页开始
 $startUrl = 'https://www.youtube.com/'
+if ($chan) { $startUrl = 'https://www.youtube.com' + $chan + $(if ($Tab) { '/playlists' } else { '/videos' }) }
+if ($Pl) { $startUrl = 'https://www.youtube.com/playlist?list=' + $Pl }
 # 搜索只找「有字幕」的视频（YouTube 搜索的「字幕」筛选 sp=EgIoAQ）：搜出来的都能精听
-if ($query) { $startUrl = 'https://www.youtube.com/results?search_query=' + [uri]::EscapeDataString($query) + '&sp=EgIoAQ%253D%253D' }
+# 选了发布时间：「字幕」+「上传日期」两个筛选一起用（EgQIAigB 今天、EgQIAygB 本周、EgQIBCgB 本月、EgQIBSgB 今年，都带着「字幕」）
+$spByUpd = @{ day = 'EgQIAigB'; week = 'EgQIAygB'; month = 'EgQIBCgB'; year = 'EgQIBSgB' }
+if (-not $query -or -not $spByUpd.ContainsKey($Upd)) { $Upd = '' }
+if ($query) { $startUrl = 'https://www.youtube.com/results?search_query=' + [uri]::EscapeDataString($query) + '&sp=' + $(if ($Upd) { $spByUpd[$Upd] } else { 'EgIoAQ%253D%253D' }) }
 if ($Lang -eq 'en') { $startUrl += $(if ($startUrl.Contains('?')) { '&hl=en' } else { '?hl=en' }) }
 
 $portFile = Join-Path $ProfileDir 'DevToolsActivePort'
@@ -129,7 +147,7 @@ try {
   if ($reuse) {
     $cur = $null
     try { $cur = [System.IO.File]::ReadAllText($stateFile, $utf8) | ConvertFrom-Json } catch { }
-    $keepPage = [bool]($More -and $cur -and ([string]$cur.chip -eq $chip) -and ([string]$cur.q -eq $query))
+    $keepPage = [bool]($More -and $cur -and ([string]$cur.chip -eq $chip) -and ([string]$cur.q -eq $query) -and ([string]$cur.upd -eq $Upd) -and ([string]$cur.cu -eq $chan) -and ([string]$cur.tab -eq $Tab) -and ([string]$cur.pl -eq $Pl))
   }
   if (-not $keepPage) {
     $origin = (Invoke-Cdp $ws 91 'Runtime.evaluate' @{ expression = 'performance.timeOrigin'; returnByValue = $true }).result.result.value
@@ -153,24 +171,55 @@ try {
   }
   # 3. 在页面里读视频列表。分两次读：第一次读到十几个就先写出来（软件马上显示），第二次接着往下读剩下的
   $jsTpl = [System.IO.File]::ReadAllText((Join-Path $Root 'homeread.js'), $utf8)
+  # 分类、搜索、频道、合集：每个来源最近一次读到的列表另存一份（feeds 文件夹，按来源起名）。
+  # 这样从频道点进合集、再返回频道以后，「加载更多」还能接着那个频道原来的列表往下加
+  $cacheFile = $null
+  if ($chip -or $query -or $chan -or $Pl) {
+    $feedDir = Join-Path (Split-Path -Parent $Out) 'feeds'
+    try {
+      New-Item -ItemType Directory -Force -Path $feedDir | Out-Null
+      $sha = [System.Security.Cryptography.SHA1]::Create()
+      $h = -join ($sha.ComputeHash($utf8.GetBytes("$chip`n$query`n$Upd`n$chan`n$Tab`n$Pl")) | Select-Object -First 8 | ForEach-Object { $_.ToString('x2') })
+      $cacheFile = Join-Path $feedDir "$h.json"
+      # 只留最近的 30 份
+      Get-ChildItem -LiteralPath $feedDir -Filter '*.json' -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -Skip 30 | Remove-Item -Force -ErrorAction SilentlyContinue
+    } catch { $cacheFile = $null }
+  }
   $old = 'null'
-  if ($More -and (Test-Path -LiteralPath $Out)) { $old = [System.IO.File]::ReadAllText($Out, $utf8).Trim(); if (-not $old) { $old = 'null' } }
-  $src = ConvertTo-Json -InputObject ([ordered]@{ chip = $chip; q = $query; chipIdx = $ChipIdx; chipTotal = $ChipTotal }) -Compress
-  # 这一轮一共要读几个新视频：首页 30 个，分类 24 个，搜索 20 个；加载更多每次 24 个。第一次先读 12 个
-  $want = $(if ($More) { 24 } elseif ($query) { 20 } elseif ($chip) { 24 } else { 30 })
+  if ($More) {
+    $of = $(if ($cacheFile -and (Test-Path -LiteralPath $cacheFile)) { $cacheFile } else { $Out })
+    if (Test-Path -LiteralPath $of) { $old = [System.IO.File]::ReadAllText($of, $utf8).Trim(); if (-not $old) { $old = 'null' } }
+  }
+  $src = ConvertTo-Json -InputObject ([ordered]@{ chip = $chip; q = $query; chipIdx = $ChipIdx; chipTotal = $ChipTotal; upd = $Upd; cu = $chan; tab = $Tab; pl = $Pl }) -Compress
+  # 这一轮一共要读几个新视频：首页 30 个，分类、频道、合集 24 个，搜索 20 个；加载更多每次 24 个。第一次先读 12 个
+  $want = $(if ($More) { 24 } elseif ($query) { 20 } elseif ($chip -or $chan -or $Pl) { 24 } else { 30 })
   $first = [Math]::Min(12, $want)
+  # 以前查过的「有没有英文字幕」（同一个视频不重复查）：放在 cc-cache.json，读之前交给页面，读完再存回来
+  $ccFile = Join-Path (Split-Path -Parent $Out) 'cc-cache.json'
+  $script:ccJson = '{}'
+  try { if (Test-Path -LiteralPath $ccFile) { $c = [System.IO.File]::ReadAllText($ccFile, $utf8).Trim(); if ($c.StartsWith('{') -and $c.EndsWith('}')) { $script:ccJson = $c } } } catch { }
   function Read-List([int]$n, [string]$oldJson, [bool]$keepIt, [bool]$final, [int]$id) {
-    $js = $jsTpl.Replace('__WANT__', [string]$n).Replace('__SRC__', $src).Replace('__OLD__', $oldJson).Replace('__KEEP__', $(if ($keepIt) { 'true' } else { 'false' })).Replace('__FINAL__', $(if ($final) { 'true' } else { 'false' }))
+    $js = $jsTpl.Replace('__CC__', $script:ccJson).Replace('__WANT__', [string]$n).Replace('__SRC__', $src).Replace('__OLD__', $oldJson).Replace('__KEEP__', $(if ($keepIt) { 'true' } else { 'false' })).Replace('__FINAL__', $(if ($final) { 'true' } else { 'false' }))
     $r = Invoke-Cdp $ws $id 'Runtime.evaluate' @{ expression = $js; awaitPromise = $true; returnByValue = $true }
     $v = $r.result.result.value
     if (-not $v) { throw ('no result ' + ($r.result.exceptionDetails | ConvertTo-Json -Compress -Depth 3)) }
     Write-Out $v
+    if ($cacheFile) { try { [System.IO.File]::WriteAllText($cacheFile, $v, $utf8) } catch { } }
+    # 这次查到的字幕结果存起来
+    try {
+      $c = (Invoke-Cdp $ws ($id + 50) 'Runtime.evaluate' @{ expression = 'JSON.stringify(window.__ecCC || null)'; returnByValue = $true } 10000).result.result.value
+      if ($c -and $c.StartsWith('{')) {
+        $script:ccJson = $c
+        [System.IO.File]::WriteAllText($ccFile + '.tmp', $c, $utf8)
+        Move-Item -LiteralPath ($ccFile + '.tmp') -Destination $ccFile -Force
+      }
+    } catch { }
     return $v
   }
   $val = Read-List $first $old $keepPage ($first -ge $want) 1
   $o = $val | ConvertFrom-Json
-  $kind = $(if ($query) { 'search' } elseif ($chip) { 'chip' } else { 'home' })
-  if ($first -lt $want -and $o.signedIn -ne $null -and ($o.signedIn -or $query) -and -not $o.ended -and [int]$o.added -ge $first -and [int]$o.added -lt $want) {
+  $kind = $(if ($query) { 'search' } elseif ($Pl) { 'playlist' } elseif ($chan -and $Tab) { 'channel playlists' } elseif ($chan) { 'channel' } elseif ($chip) { 'chip' } else { 'home' })
+  if ($first -lt $want -and $o.signedIn -ne $null -and ($o.signedIn -or $query -or $chan -or $Pl) -and -not $o.ended -and [int]$o.added -ge $first -and [int]$o.added -lt $want) {
     Write-Log ('read ' + $kind + ' first ' + $o.added)
     $val = Read-List ($want - [int]$o.added) $val $true $true 2
     $o = $val | ConvertFrom-Json
@@ -179,12 +228,13 @@ try {
     # 第一次就读完了（到底了 / 没登录 / 分类没打开）：标成最后一次
     $val = $val -replace '"partial":true', '"partial":false'
     Write-Out $val
+    if ($cacheFile) { try { [System.IO.File]::WriteAllText($cacheFile, $val, $utf8) } catch { } }
   }
   Write-Log ('read ' + $kind + ' more=' + [bool]$More + ' signedIn=' + $o.signedIn + ' items=' + @($o.items).Count + ' added=' + $o.added + ' ended=' + $o.ended + ' chipOk=' + $o.chipOk + ' mainEnded=' + $o.mainEnded + ' chips=' + $o.chips + ' chipsDone=' + @($o.chipsDone).Count)
   if ($Keep) {
     # 4a. 留着浏览器：记下页面现在是哪个来源，把页面上在放的视频（首页顶上的广告片）停掉，省电脑；下次直接用
     #     （不用「冻住」页面：冻过的页面醒来后不再往下加载新视频）
-    [System.IO.File]::WriteAllText($stateFile, (ConvertTo-Json -InputObject ([ordered]@{ chip = $chip; q = $query }) -Compress), $utf8)
+    [System.IO.File]::WriteAllText($stateFile, (ConvertTo-Json -InputObject ([ordered]@{ chip = $chip; q = $query; upd = $Upd; cu = $chan; tab = $Tab; pl = $Pl }) -Compress), $utf8)
     try { [void](Invoke-Cdp $ws 3 'Runtime.evaluate' @{ expression = "document.querySelectorAll('video').forEach(v => { try { v.pause(); } catch (e) { } }); 1"; returnByValue = $true }) } catch { }
     try { $ws.Dispose() } catch { }
     return
